@@ -6,6 +6,9 @@
 - Inputs: PDF (downloaded or scanned), photos (PNG, JPG), CSV, Excel .xlsx, OFX, QFX, QBO, QIF.
 - Outputs: Excel, CSV, QBO, QFX, OFX, QIF, Xero CSV, QuickBooks Online CSV, YNAB CSV.
 - Accuracy check: when a statement prints a running balance, every extracted row is verified against it.
+- Whole-statement proof: opening balance + money in - money out is compared with the closing balance.
+- Several accounts can be converted together; transfers between the user's own accounts are detected and linked.
+- Payee rules (rename and categorise) and a custom CSV export layout are saved on the device.
 - Scanned statements and photos: read with OCR that runs in the browser (English); rows that cannot be confirmed against the running balance are flagged for review.
 
 ## Main pages

@@ -243,3 +243,13 @@ table.cmp th { font-family: var(--mono); font-size: .74rem; letter-spacing: .06e
 .foot a { color: #e6ece9; } .foot a:hover { color: #fff; } .foot h4 { color: #8fa39b; font-family: var(--mono); } .foot .legal { color: #8fa39b; }
 .faq summary { font-family: var(--display); font-weight: 600; }
 .ledger table { font-size: .8rem; } .ledger td { padding: 9px 7px; } .ledger td:last-child { padding-right: 16px; }
+
+.proof { flex-basis: 100%; font-size: .88rem; border-radius: 8px; padding: 7px 10px; font-family: var(--mono); }
+.proof.ok { background: var(--brand-l); color: var(--brand-d); }
+.proof.bad { background: var(--warn-bg); color: #5c3d00; font-family: var(--font); }
+.notice.ok { background: var(--brand-l); color: var(--brand-d); border-color: #bfe4d9; }
+.custom .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; align-items: center; }
+.chip { font: inherit; font-size: .88rem; background: var(--ink); color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.custom select[data-tpladd] { font: inherit; padding: 6px 10px; border: 1px dashed #9fb3ab; border-radius: 8px; background: #fff; }
+.rulelist { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; font-size: .92rem; }
+.rulelist li { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }

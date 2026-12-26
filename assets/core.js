@@ -358,7 +358,7 @@
     // check only: a CSV already carries its signs, so count agreement with the balance without changing anything
     var recon = null, snapshot = txns.map(function (t) { return t.amount; });
     if (!opts.flip) { recon = reconcile(txns, null); txns.forEach(function (t, i) { t.amount = snapshot[i]; }); if (recon) { var agree = 0, tot = 0; for (var q = 1; q < txns.length; q++) { var pa = txns[q - 1], cu = txns[q]; if (pa.balance == null || cu.balance == null) continue; tot++; if (Math.abs(round2(cu.balance - pa.balance) - cu.amount) < 0.011 || Math.abs(round2(pa.balance - cu.balance) - pa.amount) < 0.011) agree++; } recon = tot ? { matched: agree, total: tot } : null; } }
-    return { txns: txns, warnings: warnings, dateOrder: order, dateOrderSure: det.sure, decimal: decimal, recon: recon };
+    return { txns: txns, warnings: warnings, dateOrder: order, dateOrderSure: det.sure, decimal: decimal, recon: recon, proof: statementProof(txns, null, null) };
   }
   function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 
@@ -497,7 +497,8 @@
     var stmtYear = periodYear || (years.length ? +years[0] : new Date().getFullYear());
 
     // candidate rows
-    var cands = [], section = 0, opening = null;
+    var cands = [], section = 0, opening = null, closing = null;
+    function balOf(text) { var m = lastAmounts(text); if (!m.length) return null; var a = parseAmountEx(m[m.length - 1].str); return a ? ((a.neg || a.dr) ? -a.v : a.v) : null; }
     lines.forEach(function (ln, li) {
       var text = ln.text, lead = /^\s*/.exec(text)[0].length, t = text.slice(lead);
       var dstr = matchDateAt(t), offset = lead;
@@ -513,6 +514,7 @@
         if (SKIP_RE.test(text) && opening == null && /opening|previous|beginning|brought|starting|balance forward|b\/f/i.test(text) && !/carried|closing|ending|c\/f/i.test(text)) {
           var om = lastAmounts(text); if (om.length) { var oa = parseAmountEx(om[om.length - 1].str); if (oa) opening = (oa.neg || oa.dr) ? -oa.v : oa.v; }
         }
+        if (SKIP_RE.test(text) && /closing|ending|carried|new balance|c\/f/i.test(text)) { var cb = balOf(text); if (cb != null) closing = cb; }
         ln.kind = 'other';
         return;
       }
@@ -607,6 +609,7 @@
     var lineGap = spacing.length ? spacing[Math.floor(spacing.length * 0.2)] : 12;
 
     cands.forEach(function (c, ci) {
+      if (SKIP_RE.test(c.desc) && /closing|ending|carried|new balance|c\/f/i.test(c.desc)) { var cb2 = balOf(c.amts[c.amts.length - 1].str); if (cb2 != null) closing = cb2; }
       if (SKIP_RE.test(c.desc)) {
         if (opening == null && /opening|previous|beginning|brought|starting|forward|b\/f/i.test(c.desc) && !txns.length) { var oa = parseAmountEx(c.amts[c.amts.length - 1].str); if (oa) opening = (oa.neg || oa.dr) ? -oa.v : oa.v; }
         return;
@@ -666,7 +669,8 @@
     if (recon && recon.total >= 3 && recon.matched < recon.total * 0.6) warnings.push('Some rows do not agree with the running balance. Check the amounts before you export.');
     if (!recon && txns.every(function (t) { return t.amount >= 0; }) && txns.length > 2) warnings.push('This statement does not mark money in and money out clearly. Check the signs and use "Flip signs" if needed.');
     if (opts.ocr && !verify.hasBalance && txns.length) warnings.push('This scan has no running balance to check against. Rows read with low confidence are marked. Compare the totals with your statement.');
-    return { txns: txns, warnings: warnings, recon: recon, verify: verify, dateOrder: order, dateOrderSure: det.sure, opening: opening };
+    var proof = statementProof(txns, opening, closing);
+    return { txns: txns, warnings: warnings, recon: recon, verify: verify, proof: proof, dateOrder: order, dateOrderSure: det.sure, opening: opening };
   }
 
   function lastAmounts(text) {
@@ -823,6 +827,89 @@
     return Math.abs(m) > 0.12 ? 0 : m;
   }
 
+
+  /* ---------- whole-statement proof ---------- */
+  // opening + everything in - everything out must equal closing. Uses the balances printed on the
+  // statement when found, otherwise the first and last running balances.
+  function statementProof(txns, opening, closing) {
+    if (!txns.length) return null;
+    var sum = 0; txns.forEach(function (t) { sum += t.amount; }); sum = round2(sum);
+    function mk(op, cl, source) { var diff = round2(op + sum - cl); return { opening: round2(op), closing: round2(cl), sum: sum, ok: Math.abs(diff) < 0.011, diff: diff, source: source }; }
+    var first = txns[0], last = txns[txns.length - 1], hasRun = first.balance != null && last.balance != null;
+    if (opening != null && closing != null) return mk(opening, closing, 'printed');
+    if (opening != null && hasRun) return mk(opening, last.balance, 'printed');
+    if (closing != null && hasRun) { var a = mk(round2(first.balance - first.amount), closing, 'printed'); if (a.ok) return a; }
+    if (hasRun && txns.length > 1) {
+      var fwd = mk(round2(first.balance - first.amount), last.balance, 'running');
+      if (fwd.ok) return fwd;
+      var rev = mk(round2(last.balance - last.amount), first.balance, 'running');
+      return rev.ok ? rev : fwd;
+    }
+    return null;
+  }
+
+  /* ---------- payee rules ---------- */
+  // rules: [{match, name, category}]. The first rule whose text appears in the description wins.
+  function applyRules(description, rules) {
+    var d = String(description || '').toLowerCase();
+    for (var i = 0; i < (rules || []).length; i++) {
+      var r = rules[i], m = String(r.match || '').toLowerCase().trim();
+      if (m && d.indexOf(m) >= 0) return { name: r.name || null, category: r.category || null, rule: i };
+    }
+    return null;
+  }
+
+  /* ---------- transfers between the user's own accounts ---------- */
+  // Pairs a payment out of one account with the same amount into another within a few days.
+  function matchTransfers(txns, maxDays) {
+    maxDays = maxDays == null ? 3 : maxDays;
+    function day(d) { var p = d.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000; }
+    var outs = [], ins = [], pairs = 0, total = 0;
+    txns.forEach(function (t) { t.transfer = null; if (t.amount < 0) outs.push(t); else if (t.amount > 0) ins.push(t); });
+    outs.forEach(function (o) {
+      var best = null, bestGap = 1e9;
+      ins.forEach(function (c) {
+        if (c.transfer || c.account === o.account || Math.abs(c.amount + o.amount) > 0.005) return;
+        var gap = Math.abs(day(c.date) - day(o.date));
+        if (gap <= maxDays && gap < bestGap) { best = c; bestGap = gap; }
+      });
+      if (best) { o.transfer = best.account; best.transfer = o.account; pairs++; total = round2(total + best.amount); }
+    });
+    return { pairs: pairs, total: total };
+  }
+
+  /* ---------- custom export ---------- */
+  var CUSTOM_COLS = { date: 'Date', description: 'Description', memo: 'Memo', amount: 'Amount', out: 'Money out', inn: 'Money in', balance: 'Balance', category: 'Category', ref: 'Reference', account: 'Account', type: 'Type' };
+  // tpl: {cols:[keys], dateFormat:'ISO'|'MDY'|'DMY'|'DMONY', delimiter:','|';'|'\t', decimal:'.'|',', sign:'normal'|'reversed', header:true}
+  function toCustomCSV(txns, tpl) {
+    tpl = tpl || {};
+    var cols = (tpl.cols && tpl.cols.length ? tpl.cols : ['date', 'description', 'amount']).filter(function (c) { return CUSTOM_COLS[c]; });
+    var delim = tpl.delimiter || ',', dec = tpl.decimal || '.', MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function num(v) { if (v == null || v === '') return ''; var s = (+v).toFixed(2); return dec === ',' ? s.replace('.', ',') : s; }
+    function dt(d) { if (tpl.dateFormat === 'DMONY') { var p = d.split('-'); return p[2] + '-' + MON[+p[1] - 1] + '-' + p[0]; } return fmtDate(d, tpl.dateFormat || 'ISO'); }
+    function cell(v) { v = v == null ? '' : String(v); return v.indexOf(delim) >= 0 || /["\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    var rows = [];
+    if (tpl.header !== false) rows.push(cols.map(function (c) { return CUSTOM_COLS[c]; }));
+    txns.forEach(function (t) {
+      var amt = tpl.sign === 'reversed' ? -t.amount : t.amount;
+      rows.push(cols.map(function (c) {
+        if (c === 'date') return dt(t.date);
+        if (c === 'description') return t.description;
+        if (c === 'memo') return t.memo || '';
+        if (c === 'amount') return num(amt);
+        if (c === 'out') return t.amount < 0 ? num(-t.amount) : '';
+        if (c === 'inn') return t.amount >= 0 ? num(t.amount) : '';
+        if (c === 'balance') return t.balance == null ? '' : num(t.balance);
+        if (c === 'category') return t.category || categorize(t.description, t.amount);
+        if (c === 'ref') return t.ref || '';
+        if (c === 'account') return t.account || '';
+        if (c === 'type') return t.amount < 0 ? 'Debit' : 'Credit';
+        return '';
+      }));
+    });
+    return rows.map(function (r) { return r.map(cell).join(delim); }).join('\r\n') + '\r\n';
+  }
+
   /* ---------- tidy-up helpers ---------- */
   var CATS = [
     ['Income', /\b(payroll|salary|wages|direct dep|dividend|pension|neft cr|salary cr|hmrc|tax refund|interest (paid|payment|earned|credit)|bacs credit)\b/i, 1],
@@ -910,12 +997,13 @@
       var hasBal = txns.some(function (t) { return t.balance != null; });
       var head = ['Date', 'Description', 'Amount', 'Money out', 'Money in'];
       if (hasBal) head.push('Balance');
-      head.push('Category', 'Reference');
+      var hasAcct = txns.some(function (t) { return t.account; });
+      head.push('Category', 'Reference'); if (hasAcct) head.push('Account');
       rows.push(head);
       txns.forEach(function (t) {
         var r = [fmtDate(t.date, df), full(t), t.amount.toFixed(2), t.amount < 0 ? (-t.amount).toFixed(2) : '', t.amount >= 0 ? t.amount.toFixed(2) : ''];
         if (hasBal) r.push(t.balance == null ? '' : t.balance.toFixed(2));
-        r.push(t.category || categorize(t.description, t.amount), t.ref || '');
+        r.push(t.category || categorize(t.description, t.amount), t.ref || ''); if (hasAcct) r.push(t.account || '');
         rows.push(r);
       });
     }
@@ -987,7 +1075,8 @@
     var hasBal = txns.some(function (t) { return t.balance != null; });
     var head = ['Date', 'Description', 'Amount', 'Money out', 'Money in'];
     if (hasBal) head.push('Balance');
-    head.push('Category', 'Reference');
+    var hasAcct = txns.some(function (t) { return t.account; });
+    head.push('Category', 'Reference'); if (hasAcct) head.push('Account');
     function serial(isoDate) { var p = isoDate.split('-'); return Math.round((Date.UTC(+p[0], +p[1] - 1, +p[2]) - Date.UTC(1899, 11, 30)) / 86400000); }
     var rowsXml = '<row r="1">' + head.map(function (h, i) { return '<c r="' + colName(i) + '1" t="inlineStr" s="1"><is><t>' + xmlEsc(h) + '</t></is></c>'; }).join('') + '</row>';
     txns.forEach(function (t, idx) {
@@ -996,10 +1085,10 @@
       function str(v) { if (v) cells += '<c r="' + colName(c) + r + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>'; c++; }
       num(serial(t.date), 2); str(full(t)); num(t.amount, 3); num(t.amount < 0 ? -t.amount : '', 3); num(t.amount >= 0 ? t.amount : '', 3);
       if (hasBal) num(t.balance, 3);
-      str(t.category || categorize(t.description, t.amount)); str(t.ref || '');
+      str(t.category || categorize(t.description, t.amount)); str(t.ref || ''); if (hasAcct) str(t.account || '');
       rowsXml += '<row r="' + r + '">' + cells + '</row>';
     });
-    var widths = [12, 48, 14, 14, 14]; if (hasBal) widths.push(14); widths.push(24, 16);
+    var widths = [12, 48, 14, 14, 14]; if (hasBal) widths.push(14); widths.push(24, 16); if (hasAcct) widths.push(22);
     var sumXml = '';
     if (opts.summary) {
       var st = summaryTables(txns), rn = 0;
@@ -1043,6 +1132,7 @@
     parseOFX: parseOFX, parseQIF: parseQIF, parseXLSX: parseXLSX,
     linesFromItems: linesFromItems, extractFromPdfItems: extractFromPdfItems, reconcile: reconcile,
     toCSV: toCSV, toOFX: toOFX, toQIF: toQIF, toXLSX: toXLSX, summarize: summarize, fmtDate: fmtDate,
+    statementProof: statementProof, applyRules: applyRules, matchTransfers: matchTransfers, toCustomCSV: toCustomCSV, CUSTOM_COLS: CUSTOM_COLS,
     verifyRows: verifyRows, fixOcrToken: fixOcrToken, itemsFromOcrWords: itemsFromOcrWords, skewFromLines: skewFromLines, skewFromWords: skewFromWords,
     categorize: categorize, tidyDescription: tidyDescription, sortByDate: sortByDate, removeDuplicates: removeDuplicates, summaryTables: summaryTables
   };

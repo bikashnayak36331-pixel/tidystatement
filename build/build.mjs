@@ -124,6 +124,15 @@ ${toolBlock({ to: 'xlsx' })}
 ${steps(['<strong>Drop your statement.</strong> A PDF from online banking, a scanned PDF or photo, a CSV or Excel export, or an OFX, QFX, QBO or QIF file.', '<strong>See what was verified.</strong> Each row that agrees with the statement’s running balance gets a ✓. Anything that could not be confirmed is marked “check”, so you know exactly which rows to compare.', '<strong>Download.</strong> Pick the format your software wants and save the file.'])}
 </section>
 <section class="section">
+<h2>More than a converter</h2>
+<ul class="cards">
+<li class="card"><h3>Proof for the whole statement</h3><p>Opening balance plus money in, minus money out, must equal the closing balance. You see that sum for every file, and a warning if it does not add up.</p></li>
+<li class="card"><h3>Several accounts at once</h3><p>Drop statements from all your accounts together and name each one. Transfers between your own accounts are linked, so they are not counted as income or spending.</p></li>
+<li class="card"><h3>Payee rules that remember</h3><p>“Contains AMZN → Amazon, Office supplies.” Set a rule once and it is applied to every statement you convert on this device.</p></li>
+<li class="card"><h3>Your own export layout</h3><p>Pick the columns, their order, the date format, separator and sign convention. The layout is saved for next time.</p></li>
+</ul>
+</section>
+<section class="section">
 <h2>Why convert on your own device?</h2>
 <p class="prose">A statement shows your name, address, account number, income and every payment you make. Most converters upload it to their servers to process it. TidyStatement does the work in your browser instead, so there is no copy of your statement anywhere else.</p>
 <div class="scroll"><table class="cmp"><thead><tr><th></th><th>TidyStatement</th><th>Typical online converter</th></tr></thead><tbody>
@@ -593,6 +602,9 @@ function extras(bankCount) {
 - Inputs: PDF (downloaded or scanned), photos (PNG, JPG), CSV, Excel .xlsx, OFX, QFX, QBO, QIF.
 - Outputs: Excel, CSV, QBO, QFX, OFX, QIF, Xero CSV, QuickBooks Online CSV, YNAB CSV.
 - Accuracy check: when a statement prints a running balance, every extracted row is verified against it.
+- Whole-statement proof: opening balance + money in - money out is compared with the closing balance.
+- Several accounts can be converted together; transfers between the user's own accounts are detected and linked.
+- Payee rules (rename and categorise) and a custom CSV export layout are saved on the device.
 - Scanned statements and photos: read with OCR that runs in the browser (English); rows that cannot be confirmed against the running balance are flagged for review.
 
 ## Main pages

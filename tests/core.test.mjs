@@ -126,6 +126,21 @@ const xs = fflate.unzipSync(TS.toXLSX(sample, fflate, { summary: true }));
 ok('xlsx summary sheet', !!xs['xl/worksheets/sheet2.xml'] && fflate.strFromU8(xs['xl/workbook.xml']).includes('Summary') && fflate.strFromU8(xs['xl/worksheets/sheet2.xml']).includes('By category'));
 ok('csv has category', TS.toCSV(sample).split('\r\n')[0].includes('Category'));
 
+// --- statement proof, rules, transfers, custom export
+const pr = TS.statementProof(sample, 104.75, 1950);
+eq('proof printed', [pr.ok, pr.source, pr.sum], [true, 'printed', 1845.25]);
+eq('proof mismatch', TS.statementProof(sample, 300, 1950).diff, 195.25);
+eq('proof running', [TS.statementProof(sample, null, null).ok, TS.statementProof(sample, null, null).opening], [true, 104.75]);
+eq('proof newest first', TS.statementProof(sample.slice().reverse(), null, null).ok, true);
+eq('rules hit', TS.applyRules('AMZN Mktp US*2K4', [{ match: 'zzz', name: 'No' }, { match: 'amzn', name: 'Amazon', category: 'Office supplies' }]), { name: 'Amazon', category: 'Office supplies', rule: 1 });
+eq('rules miss', TS.applyRules('COFFEE', [{ match: 'amzn', name: 'Amazon' }]), null);
+const tf = [{ date: '2026-01-05', amount: -500, description: 'TO SAVINGS', account: 'Checking' }, { date: '2026-01-06', amount: 500, description: 'FROM CHECKING', account: 'Savings' }, { date: '2026-01-06', amount: 500, description: 'SALARY', account: 'Checking' }, { date: '2026-02-20', amount: 500, description: 'LATE', account: 'Savings' }];
+const tm = TS.matchTransfers(tf);
+eq('transfers', [tm.pairs, tm.total, tf.map(t => t.transfer)], [1, 500, ['Savings', 'Checking', null, null]]);
+eq('custom csv', TS.toCustomCSV(sample.slice(0, 1), { cols: ['date', 'out', 'inn', 'description', 'type'], dateFormat: 'DMONY', delimiter: ';', decimal: ',' }).split('\r\n').slice(0, 2), ['Date;Money out;Money in;Description;Type', '05-Jan-2026;4,75;;COFFEE & TEA <HOUSE> with a very long merchant name that goes on;Debit']);
+eq('custom reversed, no header', TS.toCustomCSV(sample.slice(0, 1), { cols: ['amount'], sign: 'reversed', header: false }), '4.75\r\n');
+ok('account column', TS.toCSV([{ ...sample[0], account: 'Main' }]).split('\r\n')[0].endsWith('Account'));
+
 // --- PDF layouts
 const fx = path.join(here, 'fixtures');
 if (fs.existsSync(path.join(fx, 'expected.json'))) {
@@ -144,6 +159,8 @@ if (fs.existsSync(path.join(fx, 'expected.json'))) {
     const want = expected[name].map(e => [e[0], e[1], Math.round(e[2] * 100) / 100]);
     const gotCmp = got.map((g, i) => [g[0], want[i] && g[1].startsWith(want[i][1]) ? want[i][1] : g[1], g[2]]);
     eq('pdf ' + name, gotCmp, want);
+    if (res.proof) ok('proof ' + name, res.proof.ok, JSON.stringify(res.proof));
+    else if (process.env.TS_VERBOSE) console.log('no proof for', name);
     if (process.env.TS_VERBOSE) console.log(name, 'recon', res.recon, 'warnings', res.warnings, 'sample', res.txns.slice(0, 3));
   }
 } else console.log('(pdf fixtures missing - run tests/make_pdfs.py first)');

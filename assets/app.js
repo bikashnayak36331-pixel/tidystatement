@@ -17,7 +17,8 @@
     { id: 'qif', label: 'QIF', sub: '', ext: 'qif', mime: 'application/qif' },
     { id: 'xero', label: 'Xero', sub: 'CSV', ext: 'csv', mime: 'text/csv' },
     { id: 'qbocsv', label: 'QuickBooks Online', sub: 'CSV', ext: 'csv', mime: 'text/csv' },
-    { id: 'ynab', label: 'YNAB', sub: 'CSV', ext: 'csv', mime: 'text/csv' }
+    { id: 'ynab', label: 'YNAB', sub: 'CSV', ext: 'csv', mime: 'text/csv' },
+    { id: 'custom', label: 'Custom', sub: 'your layout', ext: 'csv', mime: 'text/csv' }
   ];
   var ROLES = [['date', 'Date'], ['description', 'Description'], ['payee', 'Payee'], ['amount', 'Amount (one column)'], ['debit', 'Money out'], ['credit', 'Money in'], ['balance', 'Balance'], ['type', 'Debit/credit marker'], ['ref', 'Reference / cheque no.']];
 
@@ -163,10 +164,18 @@
   try { saved = JSON.parse(store('ts_opts') || '{}'); } catch (e) {}
   var state = {
     files: [], seq: 0, showAll: false, removed: 0,
-    view: { tidy: !!saved.tidy, sort: !!saved.sort, dedupe: saved.dedupe !== false },
+    view: { tidy: !!saved.tidy, sort: !!saved.sort, dedupe: saved.dedupe !== false, link: saved.link !== false },
+    transfers: null,
     format: FORMATS.some(function (f) { return f.id === preset; }) ? preset : 'xlsx',
     opts: { acctType: saved.acctType || 'CHECKING', currency: root.getAttribute('data-currency') || saved.currency || 'USD', acctId: '', intuBid: saved.intuBid || '3000', dateFormat: saved.dateFormat || (defOrder === 'DMY' ? 'DMY' : 'MDY'), csvDate: saved.csvDate || 'ISO' }
   };
+  var rules = [], tpl = { cols: ['date', 'description', 'amount'], dateFormat: 'ISO', delimiter: ',', decimal: '.', sign: 'normal', header: true };
+  try { rules = JSON.parse(store('ts_rules') || '[]') || []; } catch (e) { rules = []; }
+  try { var st = JSON.parse(store('ts_tpl') || 'null'); if (st && st.cols) tpl = st; } catch (e) {}
+  function saveRules() { store('ts_rules', JSON.stringify(rules)); }
+  function saveTpl() { store('ts_tpl', JSON.stringify(tpl)); }
+  function multi() { return state.files.filter(function (f) { return f.status === 'ok' && f.txns.length; }).length > 1; }
+  function catOf(t) { if (t.transfer) return 'Transfer between own accounts'; var r = TS.applyRules(t.description, rules); return (r && r.category) || TS.categorize(t.description, t.amount); }
   var pdfjsPromise = null;
   function loadPdfjs() {
     if (!pdfjsPromise) pdfjsPromise = import(BASE + 'assets/vendor/pdf.min.mjs').then(function (m) { m.GlobalWorkerOptions.workerSrc = BASE + 'assets/vendor/pdf.worker.min.mjs'; return m; });
@@ -325,7 +334,9 @@
       if (f.flip) res.txns.forEach(function (t) { t.amount = -t.amount; });
     }
     f.txns = res.txns; f.warnings = res.warnings || []; f.recon = res.recon || null; f.verify = res.verify || null; f.usedOrder = res.dateOrder;
-    f.txns.forEach(function (t, i) { t._f = f.id; t._i = i; });
+    f.proof = res.proof || null;
+    if (!f.account) f.account = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
+    f.txns.forEach(function (t, i) { t._f = f.id; t._i = i; t.account = f.account; });
     if (!f.txns.length && !f.warnings.length) f.warnings.push('No transactions were found in this file.');
   }
   function allTxns() {
@@ -333,9 +344,11 @@
     state.removed = 0;
     if (state.view.dedupe && state.files.length > 1) { var d = TS.removeDuplicates(out); out = d.txns; state.removed = d.removed; }
     if (state.view.sort) out = TS.sortByDate(out);
+    state.transfers = null;
+    if (multi() && state.view.link) state.transfers = TS.matchTransfers(out); else out.forEach(function (t) { t.transfer = null; });
     return out;
   }
-  function shown(t) { return state.view.tidy ? TS.tidyDescription(t.description) : t.description; }
+  function shown(t) { var r = TS.applyRules(t.description, rules); if (r && r.name) return r.name; return state.view.tidy ? TS.tidyDescription(t.description) : t.description; }
 
   /* ---------- rendering ---------- */
   function dropHtml(compact) {
@@ -348,7 +361,15 @@
     var vf = f.verify, checked = vf && vf.hasBalance ? (vf.ok || 0) + (vf.fixed || 0) : 0, need = f.txns.filter(function (t) { return t.check === 'review'; }).length;
     var meta = f.status === 'reading' ? '<span class="meta">' + esc(f.progress || 'Reading…') + '</span>' : f.status === 'error' ? '<span class="err">' + esc(f.error) + '</span>'
       : '<span class="meta">' + f.txns.length + ' transaction' + (f.txns.length === 1 ? '' : 's') + '</span>' + (f.ocr ? ' <span class="badge neutral" title="Read from a scan on this device">scan</span>' : '') + (vf && vf.hasBalance ? (!need ? ' <span class="badge" title="Each amount agrees with the running balance printed on the statement">✓ balances check out</span>' : ' <span class="badge warn" title="Rows marked “check” could not be confirmed against the running balance">' + checked + ' verified · ' + need + ' to check</span>') : (need ? ' <span class="badge warn">' + need + ' to check</span>' : (f.recon && f.recon.total >= 2 && f.recon.matched === f.recon.total ? ' <span class="badge" title="Each amount agrees with the running balance">✓ balances check out</span>' : '')));
-    return '<li><span class="name">' + esc(f.name) + '</span>' + meta + '<span class="sp"><button class="btn small ghost" type="button" data-remove="' + f.id + '">Remove</button></span></li>';
+    var proof = '';
+    if (f.status === 'ok' && f.proof) {
+      var pin = 0, pout = 0; f.txns.forEach(function (t) { if (t.amount >= 0) pin += t.amount; else pout -= t.amount; });
+      proof = f.proof.ok
+        ? '<div class="proof ok"><strong>Proof ✓</strong> opening ' + money(f.proof.opening) + ' + in ' + money(pin) + ' − out ' + money(pout) + ' = closing ' + money(f.proof.closing) + (f.proof.source === 'printed' ? ', as printed on the statement' : ', matching the running balance') + '</div>'
+        : '<div class="proof bad"><strong>Totals do not add up.</strong> Opening ' + money(f.proof.opening) + ' plus these transactions gives ' + money(f.proof.opening + f.proof.sum) + ', but the statement closes at ' + money(f.proof.closing) + ' (difference ' + money(Math.abs(f.proof.diff)) + '). A row may be missing or misread.</div>';
+    }
+    var acct = f.status === 'ok' && state.files.length > 1 ? ' <button class="linkbtn" type="button" data-acct="' + f.id + '" title="Rename this account">' + esc(f.account || 'Account') + ' ✎</button>' : '';
+    return '<li><span class="name">' + esc(f.name) + '</span>' + acct + meta + proof + '<span class="sp"><button class="btn small ghost" type="button" data-remove="' + f.id + '">Remove</button></span></li>';
   }
   function adjustHtml(f) {
     if (f.status !== 'ok') return '';
@@ -376,8 +397,21 @@
     } else if (f === 'csv') {
       h += '<label class="f">Date format<select data-opt="csvDate"><option value="ISO"' + (o.csvDate === 'ISO' ? ' selected' : '') + '>2026-01-31</option><option value="MDY"' + (o.csvDate === 'MDY' ? ' selected' : '') + '>01/31/2026</option><option value="DMY"' + (o.csvDate === 'DMY' ? ' selected' : '') + '>31/01/2026</option></select></label>';
     }
+    if (f === 'custom') {
+      var sel = function (k, pairs) { return '<select data-tpl="' + k + '">' + pairs.map(function (p) { return '<option value="' + p[0] + '"' + (String(tpl[k]) === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select>'; };
+      return '<div class="custom"><div class="chips">' + tpl.cols.map(function (c, i) { return '<button type="button" class="chip" data-tplrm="' + i + '" title="Remove this column">' + (i + 1) + '. ' + TS.CUSTOM_COLS[c] + ' ×</button>'; }).join('') +
+        '<select data-tpladd aria-label="Add a column"><option value="">+ Add column…</option>' + Object.keys(TS.CUSTOM_COLS).map(function (c) { return '<option value="' + c + '">' + TS.CUSTOM_COLS[c] + '</option>'; }).join('') + '</select></div>' +
+        '<div class="opts"><label class="f">Date format' + sel('dateFormat', [['ISO', '2026-01-31'], ['MDY', '01/31/2026'], ['DMY', '31/01/2026'], ['DMONY', '31-Jan-2026']]) + '</label><label class="f">Separator' + sel('delimiter', [[',', 'Comma'], [';', 'Semicolon'], ['\t', 'Tab']]) + '</label><label class="f">Decimal mark' + sel('decimal', [['.', '1234.56'], [',', '1234,56']]) + '</label><label class="f">Amount sign' + sel('sign', [['normal', 'Money out is negative'], ['reversed', 'Money out is positive']]) + '</label><label class="f">Header row' + sel('header', [['true', 'Include'], ['false', 'Leave out']]) + '</label></div><p class="hint" style="margin:0 0 12px">This layout is remembered on this device for next time.</p></div>';
+    }
     return h ? '<div class="opts">' + h + '</div>' : '';
   }
+  function rulesHtml() {
+    if (!allCount()) return '';
+    return '<details class="adjust"' + (state.rulesOpen ? ' open' : '') + ' data-rules><summary>Payee rules (' + rules.length + ')</summary><p class="hint" style="margin:0 0 10px">Rename and categorise transactions automatically. Rules are saved on this device and applied to every statement you convert.</p>' +
+      (rules.length ? '<ul class="rulelist">' + rules.map(function (r, i) { return '<li>contains <code>' + esc(r.match) + '</code> → ' + (r.name ? '<strong>' + esc(r.name) + '</strong>' : 'keep name') + (r.category ? ' · ' + esc(r.category) : '') + ' <button class="mini" type="button" data-ruledel="' + i + '" aria-label="Delete rule">×</button></li>'; }).join('') + '</ul>' : '') +
+      '<div class="grid"><label class="f">When the description contains<input class="field" type="text" id="ts-rule-match" placeholder="amzn"></label><label class="f">Rename to<input class="field" type="text" id="ts-rule-name" placeholder="Amazon"></label><label class="f">Category (optional)<input class="field" type="text" id="ts-rule-cat" placeholder="Office supplies"></label><div style="align-self:end;display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" type="button" data-ruleadd>Add rule</button><button class="btn small ghost" type="button" data-rulesexport>Export</button><label class="btn small ghost" style="cursor:pointer">Import<input type="file" id="ts-rules-import" accept=".json" hidden></label></div></div></details>';
+  }
+  function allCount() { var n = 0; state.files.forEach(function (f) { if (f.status === 'ok') n += f.txns.length; }); return n; }
   function render() {
     if (!state.files.length) { root.innerHTML = dropHtml(false); return; }
     var tx = allTxns(), sum = TS.summarize(tx), pro = isPro();
@@ -392,14 +426,15 @@
     if (tx.length) {
       h += '<div class="stats"><div class="stat"><div class="k">Transactions</div><div class="v">' + sum.count + '</div></div><div class="stat"><div class="k">Period</div><div class="v" style="font-size:.98rem">' + sum.from + ' → ' + sum.to + '</div></div><div class="stat"><div class="k">Money in</div><div class="v" style="color:var(--pos)">' + money(sum.moneyIn) + '</div></div><div class="stat"><div class="k">Money out</div><div class="v" style="color:var(--neg)">' + money(sum.moneyOut) + '</div></div></div>';
     }
-    h += state.files.map(adjustHtml).join('');
+    if (state.transfers && state.transfers.pairs) h += '<div class="notice ok" role="status"><strong>' + state.transfers.pairs + ' transfer' + (state.transfers.pairs === 1 ? '' : 's') + ' between your accounts linked</strong> (' + money(state.transfers.total) + ' in total). They are categorised as transfers, so they are not counted as income or spending.</div>';
+    h += state.files.map(adjustHtml).join('') + rulesHtml();
     if (tx.length) {
       var hasBal = tx.some(function (t) { return t.balance != null; }), limit = state.showAll ? tx.length : Math.min(tx.length, 150);
-      h += '<div class="viewopts"><label class="c"><input type="checkbox" data-view="tidy"' + (state.view.tidy ? ' checked' : '') + '> Tidy descriptions</label><label class="c"><input type="checkbox" data-view="sort"' + (state.view.sort ? ' checked' : '') + '> Sort by date</label>' + (state.files.length > 1 ? '<label class="c"><input type="checkbox" data-view="dedupe"' + (state.view.dedupe ? ' checked' : '') + '> Remove duplicates across files' + (state.removed ? ' <span class="badge">' + state.removed + ' removed</span>' : '') + '</label>' : '') + '</div>';
-      h += '<div class="tablewrap"><table class="tx"><thead><tr><th class="st"></th><th>Date</th><th>Description</th><th class="bal">Category</th><th class="num">Amount</th>' + (hasBal ? '<th class="num bal">Balance</th>' : '') + '<th></th></tr></thead><tbody>';
+      h += '<div class="viewopts"><label class="c"><input type="checkbox" data-view="tidy"' + (state.view.tidy ? ' checked' : '') + '> Tidy descriptions</label><label class="c"><input type="checkbox" data-view="sort"' + (state.view.sort ? ' checked' : '') + '> Sort by date</label>' + (multi() ? '<label class="c"><input type="checkbox" data-view="link"' + (state.view.link ? ' checked' : '') + '> Link transfers between my accounts</label>' : '') + (state.files.length > 1 ? '<label class="c"><input type="checkbox" data-view="dedupe"' + (state.view.dedupe ? ' checked' : '') + '> Remove duplicates across files' + (state.removed ? ' <span class="badge">' + state.removed + ' removed</span>' : '') + '</label>' : '') + '</div>';
+      h += '<div class="tablewrap"><table class="tx"><thead><tr><th class="st"></th><th>Date</th><th>Description</th>' + (multi() ? '<th class="bal">Account</th>' : '') + '<th class="bal">Category</th><th class="num">Amount</th>' + (hasBal ? '<th class="num bal">Balance</th>' : '') + '<th></th></tr></thead><tbody>';
       for (var i = 0; i < limit; i++) {
         var t = tx[i];
-        h += '<tr' + (t.check === 'review' ? ' class="rev"' : '') + '><td class="st">' + (t.check === 'ok' ? '<span class="ok" title="Agrees with the running balance">✓</span>' : t.check === 'fixed' ? '<span class="ok" title="A misread digit was corrected using the running balance">✓</span>' : t.check === 'review' ? '<span class="chk" title="Could not be confirmed. Compare this row with your statement.">check</span>' : t.check === 'edited' ? '<span class="muted" title="Edited by you">edited</span>' : '') + '</td><td class="date">' + t.date + '</td><td>' + esc(shown(t)) + (t.memo ? ' <span class="muted">· ' + esc(t.memo) + '</span>' : '') + '</td><td class="bal muted">' + esc(TS.categorize(t.description, t.amount)) + '</td><td class="num ' + (t.amount < 0 ? 'neg' : 'pos') + '">' + money(t.amount) + '</td>' + (hasBal ? '<td class="num bal">' + (t.balance == null ? '' : money(t.balance)) + '</td>' : '') + '<td class="act"><button class="mini" type="button" title="Edit this amount" aria-label="Edit amount" data-rowedit="' + t._f + ':' + t._i + '">✎</button> <button class="mini" type="button" title="Flip the sign of this row" aria-label="Flip sign" data-rowflip=""' + t._f + ':' + t._i + '">±</button> <button class="mini" type="button" title="Remove this row" aria-label="Remove row" data-rowdel="' + t._f + ':' + t._i + '">×</button></td></tr>';
+        h += '<tr' + (t.check === 'review' ? ' class="rev"' : '') + '><td class="st">' + (t.check === 'ok' ? '<span class="ok" title="Agrees with the running balance">✓</span>' : t.check === 'fixed' ? '<span class="ok" title="A misread digit was corrected using the running balance">✓</span>' : t.check === 'review' ? '<span class="chk" title="Could not be confirmed. Compare this row with your statement.">check</span>' : t.check === 'edited' ? '<span class="muted" title="Edited by you">edited</span>' : '') + '</td><td class="date">' + t.date + '</td><td>' + esc(shown(t)) + (t.memo ? ' <span class="muted">· ' + esc(t.memo) + '</span>' : '') + '</td>' + (multi() ? '<td class="bal muted">' + esc(t.account || '') + (t.transfer ? ' ⇄ ' + esc(t.transfer) : '') + '</td>' : '') + '<td class="bal muted">' + esc(catOf(t)) + '</td><td class="num ' + (t.amount < 0 ? 'neg' : 'pos') + '">' + money(t.amount) + '</td>' + (hasBal ? '<td class="num bal">' + (t.balance == null ? '' : money(t.balance)) + '</td>' : '') + '<td class="act"><button class="mini" type="button" title="Make a payee rule from this row" aria-label="Make a rule" data-rowrule="' + t._f + ':' + t._i + '">＋</button> <button class="mini" type="button" title="Edit this amount" aria-label="Edit amount" data-rowedit="' + t._f + ':' + t._i + '">✎</button> <button class="mini" type="button" title="Flip the sign of this row" aria-label="Flip sign" data-rowflip=""' + t._f + ':' + t._i + '">±</button> <button class="mini" type="button" title="Remove this row" aria-label="Remove row" data-rowdel="' + t._f + ':' + t._i + '">×</button></td></tr>';
       }
       h += '</tbody></table>' + (limit < tx.length ? '<div class="more"><button class="linkbtn" type="button" data-showall>Show all ' + tx.length + ' rows</button></div>' : '') + '</div>';
       var locked = !pro && tx.length > FREE_ROWS;
@@ -416,24 +451,26 @@
   function download() {
     var tx = allTxns(), pro = isPro();
     if (!tx.length) return;
-    var rows = (pro ? tx : tx.slice(0, FREE_ROWS)).map(function (t) { return { date: t.date, description: shown(t), memo: t.memo, amount: t.amount, balance: t.balance, ref: t.ref, category: TS.categorize(t.description, t.amount) }; });
+    var many = multi();
+    var rows = (pro ? tx : tx.slice(0, FREE_ROWS)).map(function (t) { return { date: t.date, description: shown(t), memo: t.memo, amount: t.amount, balance: t.balance, ref: t.ref, category: catOf(t), account: many ? t.account : '' }; });
     var fmt = FORMATS.filter(function (f) { return f.id === state.format; })[0], o = state.opts, data;
     if (fmt.id === 'xlsx') data = TS.toXLSX(rows, window.fflate, { summary: pro });
     else if (fmt.id === 'csv') data = '\uFEFF' + TS.toCSV(rows, 'generic', { dateFormat: o.csvDate });
     else if (fmt.id === 'xero') data = TS.toCSV(rows, 'xero');
     else if (fmt.id === 'qbocsv') data = TS.toCSV(rows, 'quickbooks', { dateFormat: o.dateFormat });
     else if (fmt.id === 'ynab') data = TS.toCSV(rows, 'ynab', { dateFormat: o.dateFormat });
+    else if (fmt.id === 'custom') data = TS.toCustomCSV(rows, tpl);
     else if (fmt.id === 'qif') data = TS.toQIF(rows, { acctType: o.acctType, dateFormat: o.dateFormat });
     else data = TS.toOFX(rows, { kind: fmt.id, acctType: o.acctType, currency: o.currency, acctId: o.acctId, intuBid: o.intuBid });
     var first = state.files.filter(function (f) { return f.status === 'ok' && f.txns.length; })[0];
     var base = (first ? first.name.replace(/\.[^.]+$/, '') : 'statement').replace(/[^\w.-]+/g, '-').slice(0, 60);
     var blob = new Blob([data], { type: fmt.mime }), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = base + '-tidy' + (fmt.id === 'xero' ? '-xero' : fmt.id === 'qbocsv' ? '-quickbooks' : fmt.id === 'ynab' ? '-ynab' : '') + '.' + fmt.ext;
+    a.href = URL.createObjectURL(blob); a.download = base + '-tidy' + (fmt.id === 'xero' ? '-xero' : fmt.id === 'qbocsv' ? '-quickbooks' : fmt.id === 'ynab' ? '-ynab' : fmt.id === 'custom' ? '-custom' : '') + '.' + (fmt.id === 'custom' && tpl.delimiter === '\t' ? 'tsv' : fmt.ext);
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
     ping('ev', 'export_' + fmt.id + (pro ? '_pro' : tx.length > FREE_ROWS ? '_capped' : '_free'));
   }
-  function saveOpts() { store('ts_opts', JSON.stringify({ tidy: state.view.tidy, sort: state.view.sort, dedupe: state.view.dedupe, acctType: state.opts.acctType, currency: state.opts.currency, intuBid: state.opts.intuBid, dateFormat: state.opts.dateFormat, csvDate: state.opts.csvDate })); }
+  function saveOpts() { store('ts_opts', JSON.stringify({ tidy: state.view.tidy, sort: state.view.sort, dedupe: state.view.dedupe, link: state.view.link, acctType: state.opts.acctType, currency: state.opts.currency, intuBid: state.opts.intuBid, dateFormat: state.opts.dateFormat, csvDate: state.opts.csvDate })); }
   function fileById(id) { return state.files.filter(function (f) { return f.id === +id; })[0]; }
 
   /* ---------- events ---------- */
@@ -448,6 +485,24 @@
     if ((el = t.closest('[data-format]'))) { state.format = el.getAttribute('data-format'); render(); return; }
     if (t.closest('[data-download]')) { download(); return; }
     if (t.closest('[data-showall]')) { state.showAll = true; render(); return; }
+    if ((el = t.closest('[data-acct]'))) { var fa = fileById(el.getAttribute('data-acct')), nm = window.prompt('Name for this account (for example “Business checking”):', fa.account || ''); if (nm != null && nm.trim()) { fa.account = nm.trim().slice(0, 40); fa.txns.forEach(function (x) { x.account = fa.account; }); render(); } return; }
+    if ((el = t.closest('[data-tplrm]'))) { tpl.cols.splice(+el.getAttribute('data-tplrm'), 1); if (!tpl.cols.length) tpl.cols = ['date']; saveTpl(); render(); return; }
+    if (t.closest('[data-ruleadd]')) {
+      var rm = $('#ts-rule-match', root).value.trim(), rn = $('#ts-rule-name', root).value.trim(), rc = $('#ts-rule-cat', root).value.trim();
+      if (rm && (rn || rc)) { rules.push({ match: rm, name: rn, category: rc }); saveRules(); state.rulesOpen = true; ping('ev', 'rule_add'); render(); }
+      return;
+    }
+    if ((el = t.closest('[data-ruledel]'))) { rules.splice(+el.getAttribute('data-ruledel'), 1); saveRules(); state.rulesOpen = true; render(); return; }
+    if (t.closest('[data-rulesexport]')) { var rb = new Blob([JSON.stringify(rules, null, 1)], { type: 'application/json' }), ra = document.createElement('a'); ra.href = URL.createObjectURL(rb); ra.download = 'tidystatement-rules.json'; document.body.appendChild(ra); ra.click(); ra.remove(); return; }
+    if ((el = t.closest('[data-rowrule]'))) {
+      var pr = el.getAttribute('data-rowrule').split(':'), rrow = fileById(pr[0]).txns[+pr[1]];
+      var guess = TS.tidyDescription(rrow.description).toLowerCase().split(/\s+/).slice(0, 2).join(' ');
+      var m1 = window.prompt('Make a rule. Apply it when the description contains:', guess); if (!m1 || !m1.trim()) return;
+      var n1 = window.prompt('Rename matching transactions to (leave empty to keep the name):', '') || '';
+      var c1 = window.prompt('Category for matching transactions (leave empty for automatic):', '') || '';
+      if (n1.trim() || c1.trim()) { rules.push({ match: m1.trim(), name: n1.trim(), category: c1.trim() }); saveRules(); state.rulesOpen = true; ping('ev', 'rule_add'); render(); }
+      return;
+    }
     if ((el = t.closest('[data-rowedit]'))) {
       var pe = el.getAttribute('data-rowedit').split(':'), fe = fileById(pe[0]), row = fe.txns[+pe[1]];
       var entered = window.prompt('Amount for ' + row.date + ' ' + row.description + ' (use a minus sign for money out):', row.amount.toFixed(2));
@@ -471,6 +526,9 @@
     }
     if (t.hasAttribute('data-order')) { f = fileById(t.getAttribute('data-order')); f.dateOrder = t.value; f.open = true; compute(f); render(); return; }
     if (t.hasAttribute('data-flip')) { f = fileById(t.getAttribute('data-flip')); f.flip = t.checked; f.open = true; compute(f); render(); return; }
+    if (t.hasAttribute('data-tpladd')) { if (t.value) { tpl.cols.push(t.value); saveTpl(); render(); } return; }
+    if (t.hasAttribute('data-tpl')) { var tk = t.getAttribute('data-tpl'); tpl[tk] = tk === 'header' ? t.value === 'true' : t.value; saveTpl(); return; }
+    if (t.id === 'ts-rules-import') { var rf = t.files[0]; if (rf) readAs(rf, 'text').then(function (txt) { try { var arr = JSON.parse(txt); if (Array.isArray(arr)) { arr.forEach(function (r) { if (r && r.match) rules.push({ match: String(r.match).slice(0, 80), name: String(r.name || '').slice(0, 80), category: String(r.category || '').slice(0, 60) }); }); saveRules(); state.rulesOpen = true; render(); } } catch (e) { window.alert('That file is not a rules file.'); } }); return; }
     if (t.hasAttribute('data-view')) { state.view[t.getAttribute('data-view')] = t.checked; saveOpts(); render(); return; }
     if (t.hasAttribute('data-opt')) {
       var k = t.getAttribute('data-opt'), v = t.value;
@@ -479,7 +537,7 @@
       state.opts[k] = v; saveOpts(); if (t.tagName === 'SELECT') render();
     }
   });
-  root.addEventListener('toggle', function (e) { var d = e.target; if (d.hasAttribute && d.hasAttribute('data-adj')) { var f = fileById(d.getAttribute('data-adj')); if (f) f.open = d.open; } }, true);
+  root.addEventListener('toggle', function (e) { var d = e.target; if (d.hasAttribute && d.hasAttribute('data-rules')) { state.rulesOpen = d.open; return; } if (d.hasAttribute && d.hasAttribute('data-adj')) { var f = fileById(d.getAttribute('data-adj')); if (f) f.open = d.open; } }, true);
   ['dragenter', 'dragover'].forEach(function (ev) { root.addEventListener(ev, function (e) { e.preventDefault(); var d = $('#ts-drop', root); if (d) d.classList.add('over'); }); });
   ['dragleave', 'drop'].forEach(function (ev) { root.addEventListener(ev, function (e) { e.preventDefault(); var d = $('#ts-drop', root); if (d) d.classList.remove('over'); }); });
   root.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files) Array.prototype.forEach.call(e.dataTransfer.files, addFile); });
