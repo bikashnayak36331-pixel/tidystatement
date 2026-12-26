@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to merge several bank statements into one Excel file | TidyStatement</title>
+<meta name="description" content="Combine a year of monthly PDF or CSV statements into a single sorted spreadsheet, without duplicates.">
+<link rel="canonical" href="https://bikashnayak36331-pixel.github.io/tidystatement/guides/merge-multiple-bank-statements-into-one-excel-file/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TidyStatement">
+<meta property="og:title" content="How to merge several bank statements into one Excel file | TidyStatement">
+<meta property="og:description" content="Combine a year of monthly PDF or CSV statements into a single sorted spreadsheet, without duplicates.">
+<meta property="og:url" content="https://bikashnayak36331-pixel.github.io/tidystatement/guides/merge-multiple-bank-statements-into-one-excel-file/">
+<meta property="og:image" content="https://bikashnayak36331-pixel.github.io/tidystatement/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c7a63">
+<link rel="icon" href="/tidystatement/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/tidystatement/assets/style.css?v=1798304463">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bikashnayak36331-pixel.github.io/tidystatement/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/"},{"@type":"ListItem","position":3,"name":"How to merge several bank statements into one Excel file","item":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/merge-multiple-bank-statements-into-one-excel-file/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to merge several bank statements into one Excel file","description":"Combine a year of monthly PDF or CSV statements into a single sorted spreadsheet, without duplicates.","datePublished":"2026-12-26","dateModified":"2026-12-26","author":{"@type":"Organization","name":"TidyStatement"},"publisher":{"@type":"Organization","name":"TidyStatement"},"mainEntityOfPage":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/merge-multiple-bank-statements-into-one-excel-file/"}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="logo" href="/tidystatement/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0c7a63"/><path d="M9 10h14M9 16h14M9 22h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M20.5 22.2l2 2 3.6-4.2" stroke="#9be3cf" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TidyStatement</span></a>
+<nav class="nav" aria-label="Main">
+<a class="hide-xs" href="/tidystatement/convert/">Converters</a>
+<a class="hide-sm" href="/tidystatement/banks/">Banks</a>
+<a class="hide-sm" href="/tidystatement/guides/">Guides</a>
+<a href="/tidystatement/pricing/">Pricing</a>
+<a class="btn small" href="/tidystatement/pricing/" data-unlock>Unlock Pro</a>
+</nav></div></header>
+<main id="main">
+<div class="wrap"><article class="prose"><section class="hero" style="padding-bottom:0"><nav class="crumbs" aria-label="Breadcrumb"><a href="/tidystatement/">Home</a> › <a href="/tidystatement/guides/">Guides</a> › Guide</nav><h1>How to merge several bank statements into one Excel file</h1><p class="lead">Combine a year of monthly PDF or CSV statements into a single sorted spreadsheet, without duplicates.</p></section>
+<p>Tax returns, loan applications and year-end bookkeeping all ask for the same thing: every transaction for a period in one place. Banks hand you twelve separate monthly statements instead. Here is how to combine them.</p>
+<h2>The quick way</h2>
+<ol><li>Open the <a href="/tidystatement/convert/pdf-to-excel/">PDF to Excel converter</a>.</li>
+<li>Select all the statements at once (hold Ctrl or Cmd while clicking, or drag the whole folder’s files in). PDFs, CSVs and Excel files can be mixed.</li>
+<li>Tick <strong>Sort by date</strong> so the months run in order whatever order the files were added in.</li>
+<li>Leave <strong>Remove duplicates across files</strong> ticked. If two statements overlap by a few days, the repeated rows are dropped and you are told how many.</li>
+<li>Download Excel. You get one Transactions sheet with every row and, with Pro, a Summary sheet with totals by month and by category.</li></ol>
+<p>The free version downloads the first 20 rows of the combined list, so a full year of statements needs Pro ($19 once). All rows are shown on screen first, so you can check the result before paying.</p>
+<h2>Doing it by hand in Excel</h2>
+<p>If you already have each month as a CSV with identical columns, put the files in one folder and use <strong>Data → Get Data → From File → From Folder</strong>, then Combine. Power Query stacks the files into one table. It only works when every file has the same layout, and it will not remove overlapping rows unless you add a Remove Duplicates step, which also deletes genuine repeat payments on the same day.</p>
+<h2>Checking nothing is missing</h2>
+<ul><li>The first balance of each month should equal the last balance of the month before.</li>
+<li>The monthly totals on the Summary sheet should match the “total deposits” and “total withdrawals” printed on each statement.</li>
+<li>Look for gaps: a month with no transactions usually means a statement was left out.</li></ul>
+<h2>Accounts with different currencies or owners</h2>
+<p>Keep each account in its own file. Mixing two accounts in one sheet makes balances meaningless and makes transfers between them look like income and spending.</p>
+<div class="callout"><p><strong>Convert a statement now.</strong> <a href="/tidystatement/">Open the converter</a>, drop in a PDF, CSV or Excel statement and download the format you need. It runs in your browser and nothing is uploaded.</p></div>
+<h2>More guides</h2><ul><li><a href="/tidystatement/guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF: which bank file do you need?</a></li><li><a href="/tidystatement/guides/import-bank-statement-quickbooks-desktop/">How to import a bank statement into QuickBooks Desktop when the bank only gives you a PDF or CSV</a></li><li><a href="/tidystatement/guides/quickbooks-unable-to-verify-financial-institution/">Fix: “QuickBooks is unable to verify the Financial Institution information for this download”</a></li><li><a href="/tidystatement/guides/convert-pdf-bank-statement-to-excel-without-uploading/">How to convert a PDF bank statement to Excel without uploading it anywhere</a></li><li><a href="/tidystatement/guides/import-csv-bank-statement-into-xero/">How to import a bank statement into Xero from CSV or PDF</a></li><li><a href="/tidystatement/guides/credit-card-statement-to-quickbooks/">How to get a credit card statement into QuickBooks or Xero with the signs the right way round</a></li><li><a href="/tidystatement/guides/clean-up-bank-csv-for-accounting-software/">Why your bank CSV will not import, and how to fix it</a></li><li><a href="/tidystatement/guides/how-to-open-qbo-qfx-ofx-file/">How to open a QBO, QFX or OFX file without QuickBooks or Quicken</a></li><li><a href="/tidystatement/guides/quicken-wont-import-qif-or-qfx/">Quicken will not import your QIF or QFX file: what is going on and what to do</a></li><li><a href="/tidystatement/guides/bank-statement-to-excel-for-tax-return/">Turning bank statements into a spreadsheet for your tax return or accountant</a></li></ul></article></div>
+</main>
+<footer class="foot"><div class="wrap">
+<div class="cols">
+<div><h4>Convert</h4><ul>
+<li><a href="/tidystatement/convert/pdf-to-excel/">PDF to Excel</a></li><li><a href="/tidystatement/convert/pdf-to-csv/">PDF to CSV</a></li><li><a href="/tidystatement/convert/pdf-to-qbo/">PDF to QBO</a></li><li><a href="/tidystatement/convert/csv-to-qbo/">CSV to QBO</a></li><li><a href="/tidystatement/convert/csv-to-ofx/">CSV to OFX</a></li><li><a href="/tidystatement/convert/">All converters</a></li></ul></div>
+<div><h4>For your software</h4><ul>
+<li><a href="/tidystatement/convert/pdf-to-quickbooks-online/">QuickBooks Online</a></li><li><a href="/tidystatement/convert/pdf-to-qbo/">QuickBooks Desktop</a></li><li><a href="/tidystatement/convert/pdf-to-xero/">Xero</a></li><li><a href="/tidystatement/convert/pdf-to-qfx/">Quicken</a></li><li><a href="/tidystatement/convert/pdf-to-ynab/">YNAB</a></li></ul></div>
+<div><h4>Learn</h4><ul>
+<li><a href="/tidystatement/guides/">Guides</a></li><li><a href="/tidystatement/banks/">Supported banks</a></li><li><a href="/tidystatement/tools/qbo-viewer/">QBO file viewer</a></li><li><a href="/tidystatement/tools/ofx-viewer/">OFX file viewer</a></li><li><a href="/tidystatement/guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a></li></ul></div>
+<div><h4>TidyStatement</h4><ul>
+<li><a href="/tidystatement/pricing/">Pricing</a></li><li><a href="/tidystatement/contact/">Contact</a></li><li><a href="/tidystatement/privacy/">Privacy</a></li><li><a href="/tidystatement/terms/">Terms</a></li></ul></div>
+</div>
+<p class="legal">© 2026 TidyStatement. Statements are converted in your browser and never uploaded. TidyStatement is an independent tool and is not affiliated with, endorsed by or sponsored by any bank or software company named on this site. All trademarks belong to their owners.</p>
+</div></footer>
+
+<script src="/tidystatement/assets/app.js?v=1798304463"></script>
+</body>
+</html>

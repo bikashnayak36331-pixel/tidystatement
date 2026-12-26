@@ -2,11 +2,13 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { FORMATS, TARGET_ID, IMPORT_STEPS, TARGET_BLURB, COMBOS, SOURCE_TIPS, COUNTRIES, BANKS, TYPE_COPY, GUIDES } from './data.mjs';
+import { FORMATS, TARGET_ID, IMPORT_STEPS, TARGET_BLURB, COMBOS, SOURCE_TIPS, COUNTRIES, BANKS, TYPE_COPY, GUIDES as BASE_GUIDES, MORE_GUIDES, VIEWERS } from './data.mjs';
+const GUIDES = [...BASE_GUIDES, ...MORE_GUIDES];
+const CFG = JSON.parse(fs.readFileSync(new URL('./site.json', import.meta.url), 'utf8'));
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SITE = 'https://bikashnayak36331-pixel.github.io/tidystatement/';
-const BASE = '/tidystatement/';
+const SITE = CFG.site;
+const BASE = CFG.base;
 const V = process.env.TS_VERSION || String(Date.now()).slice(0, 10);
 const TODAY = new Date().toISOString().slice(0, 10);
 const INDEXNOW_KEY = '7c1f4e9ab2d84f0c9e3a5b6d8f102c47';
@@ -68,7 +70,7 @@ ${body}
 <div><h4>For your software</h4><ul>
 <li><a href="${BASE}convert/pdf-to-quickbooks-online/">QuickBooks Online</a></li><li><a href="${BASE}convert/pdf-to-qbo/">QuickBooks Desktop</a></li><li><a href="${BASE}convert/pdf-to-xero/">Xero</a></li><li><a href="${BASE}convert/pdf-to-qfx/">Quicken</a></li><li><a href="${BASE}convert/pdf-to-ynab/">YNAB</a></li></ul></div>
 <div><h4>Learn</h4><ul>
-<li><a href="${BASE}guides/">Guides</a></li><li><a href="${BASE}banks/">Supported banks</a></li><li><a href="${BASE}guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a></li></ul></div>
+<li><a href="${BASE}guides/">Guides</a></li><li><a href="${BASE}banks/">Supported banks</a></li><li><a href="${BASE}tools/qbo-viewer/">QBO file viewer</a></li><li><a href="${BASE}tools/ofx-viewer/">OFX file viewer</a></li><li><a href="${BASE}guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a></li></ul></div>
 <div><h4>TidyStatement</h4><ul>
 <li><a href="${BASE}pricing/">Pricing</a></li><li><a href="${BASE}contact/">Contact</a></li><li><a href="${BASE}privacy/">Privacy</a></li><li><a href="${BASE}terms/">Terms</a></li></ul></div>
 </div>
@@ -137,7 +139,7 @@ ${steps(['<strong>Drop your statement.</strong> A PDF downloaded from online ban
 <h2>Simple pricing</h2>
 <div class="pricing">
 <div class="plan"><h3>Free</h3><div class="price">$0</div><ul><li>Every input and output format</li><li>Full on-screen preview of every row</li><li>Download up to 20 transactions per conversion</li></ul></div>
-<div class="plan pro"><h3>Pro</h3><div class="price">$19 <small>one-time</small></div><ul><li>Unlimited transactions and files</li><li>No subscription and no account</li><li>Works on all your browsers with one key</li></ul><button class="btn big" data-unlock>Unlock Pro</button></div>
+<div class="plan pro"><h3>Pro</h3><div class="price">$19 <small>one-time</small></div><ul><li>Unlimited transactions and files</li><li>No subscription and no account</li><li>Excel Summary sheet: totals by month and category</li><li>Works on all your browsers with one key</li></ul><button class="btn big" data-unlock>Unlock Pro</button></div>
 </div>
 </section>
 <section class="section">
@@ -210,7 +212,7 @@ ${faqHtml(faqs)}
     rel: 'convert/index.html', priority: '0.8',
     title: 'Bank Statement Converters – PDF, CSV, Excel, QBO, QFX, OFX, QIF | TidyStatement',
     desc: 'Every TidyStatement converter in one place: PDF to Excel, CSV to QBO, QFX to QBO, OFX to CSV and more. All run in your browser without uploading your statement.',
-    body: `<div class="wrap"><section class="hero">${crumbs([['Home', ''], ['Converters', 'convert/']])}<h1>All bank statement converters</h1><p class="lead">Pick what you have and what you need. Every converter runs in your browser, so your file is never uploaded.</p></section>${groups}</div>`
+    body: `<div class="wrap"><section class="hero">${crumbs([['Home', ''], ['Converters', 'convert/']])}<h1>All bank statement converters</h1><p class="lead">Pick what you have and what you need. Every converter runs in your browser, so your file is never uploaded.</p></section><h2>File viewers</h2><ul class="linkgrid">${Object.keys(VIEWERS).map(k => `<li><a href="${BASE}tools/${k}-viewer/">${VIEWERS[k].name} file viewer</a></li>`).join('')}</ul>${groups}</div>`
   }));
 }
 
@@ -251,7 +253,7 @@ ${steps([`<strong>Get the ${what}.</strong> Sign in to ${esc(b.name)}, open the 
 <li><strong>Currency.</strong> QBO, QFX and OFX files are written in ${C.currency} by default on this page. Change it in the export options if the account is in another currency.</li>
 </ul>
 <h2>Where the file goes next</h2>
-<p>Common destinations for ${esc(b.name)} customers are ${C.softNames}. Pick the matching converter:</p>
+<p>Common destinations for ${esc(b.name)} customers are ${C.softNames}. Step-by-step pages: <a href="${BASE}bank/${b.slug}/to-excel/">${esc(b.name)} statement to Excel</a> and <a href="${BASE}bank/${b.slug}/to-quickbooks/">${esc(b.name)} statement to QuickBooks</a>. Or pick a converter:</p>
 <ul class="linkgrid">${C.soft.map(t => `<li><a href="${BASE}convert/${comboSlug('pdf', t)}/">PDF to ${esc(FORMATS[t].name)}</a></li>`).join('')}<li><a href="${BASE}convert/csv-to-qbo/">CSV to QBO</a></li></ul>
 <h2>Questions</h2>
 ${faqHtml(faqs)}
@@ -313,8 +315,8 @@ function staticPages() {
     desc: 'TidyStatement is free for statements of up to 20 transactions. Unlimited conversions cost $19 once. No subscription, no account, nothing uploaded.',
     body: `<div class="wrap"><section class="hero">${crumbs([['Home', ''], ['Pricing', 'pricing/']])}<h1>Pay once. Convert forever.</h1><p class="lead">Most statement converters charge every month or sell page credits. TidyStatement has one price.</p></section>
 <div class="pricing">
-<div class="plan"><h3>Free</h3><div class="price">$0</div><ul><li>All input formats: PDF, CSV, Excel, OFX, QFX, QBO, QIF</li><li>All output formats</li><li>Full preview of every row, with balance check</li><li>Download up to 20 transactions per conversion</li></ul><a class="btn ghost" href="${BASE}">Use the converter</a></div>
-<div class="plan pro"><h3>Pro</h3><div class="price">$19 <small>one-time</small></div><ul><li><strong>Unlimited</strong> transactions and files</li><li>Combine months of statements into one file</li><li>One key for all your browsers</li><li>All future improvements included</li><li>Still private: nothing is uploaded</li></ul><button class="btn big" data-unlock>Unlock Pro for $19</button><p class="muted" style="font-size:.88rem;margin:10px 0 0">Secure payment by PayPal or card.</p></div>
+<div class="plan"><h3>Free</h3><div class="price">$0</div><ul><li>All input formats: PDF, CSV, Excel, OFX, QFX, QBO, QIF</li><li>All output formats</li><li>Full preview of every row, with balance check</li><li>Tidy descriptions, categories, sort and de-duplicate</li><li>Download up to 20 transactions per conversion</li></ul><a class="btn ghost" href="${BASE}">Use the converter</a></div>
+<div class="plan pro"><h3>Pro</h3><div class="price">$19 <small>one-time</small></div><ul><li><strong>Unlimited</strong> transactions and files</li><li>Combine a year of statements into one sorted file, duplicates removed</li><li>Excel Summary sheet: totals by month and by category</li><li>One key for all your browsers</li><li>All future improvements included</li><li>Still private: nothing is uploaded</li></ul><button class="btn big" data-unlock>Unlock Pro for $19</button><p class="muted" style="font-size:.88rem;margin:10px 0 0">Secure payment by PayPal or card.</p></div>
 </div>
 <section class="section narrow"><h2>Questions</h2>${faqHtml(pfaq)}</section></div>`,
     jsonld: [faqLd(pfaq)]
@@ -369,6 +371,91 @@ function staticPages() {
   }));
 }
 
+
+/* ---------- file viewers ---------- */
+function viewers() {
+  for (const k of Object.keys(VIEWERS)) {
+    const v = VIEWERS[k], slug = `tools/${k}-viewer/`;
+    const faqs = [
+      [`How do I open a ${v.name} file without ${v.app.split(',')[0].split(' or ')[0]}?`, `Drop the .${k} file onto this page. The transactions inside are listed with date, description and amount. Nothing needs to be installed.`],
+      [`Can I convert the ${v.name} file to Excel or CSV?`, 'Yes. After the file is shown, choose Excel or CSV and download. Up to 20 transactions are free; unlimited is $19 once.'],
+      ['Is the file uploaded?', 'No. It is read by code running in your browser and never leaves your device.'],
+      [`Why will ${v.app.split(',')[0].split(' or ')[0]} not import my ${v.name} file?`, k === 'qif' ? 'Usually the date order (day first or month first) does not match what the program expects, or the program restricts QIF imports to certain account types. Re-create the file with the other date format, or convert it to QFX or OFX.' : 'Most often the bank ID inside the file is missing or not recognised, or the same transactions were imported before and are being skipped. Load the file here and download it again in the same format to write a fresh file with a recognised bank ID.']
+    ];
+    const cr = [['Home', ''], ['Tools', 'convert/'], [`${v.name} viewer`, slug]];
+    const body = `
+<div class="wrap">
+<section class="hero">${crumbs(cr)}
+<h1>${v.name} file viewer: open a .${k} file online</h1>
+<p class="lead">See the transactions inside a .${k} file without ${esc(v.app)}. Drop the file below to view it, check the totals and save it as Excel or CSV. The file is read on your device and is not uploaded.</p>
+${ticks}
+</section>
+${toolBlock({ to: 'xlsx' })}
+<section class="section prose">
+<h2>What is inside a ${v.name} file?</h2>
+<p>${v.what}</p>
+<h2>How to view a .${k} file</h2>
+${steps([`<strong>Drop the file.</strong> ${SOURCE_TIPS[k]}`, '<strong>Read the table.</strong> Each transaction is shown with its date, description, category and amount, with totals for money in and money out at the top.', '<strong>Save it if you need to.</strong> Choose Excel or CSV to keep a spreadsheet copy, or another bank format to use the data in different software.'])}
+<h2>Convert it</h2>
+<ul class="linkgrid">${COMBOS[k].map(t => `<li><a href="${BASE}convert/${comboSlug(k, t)}/">${comboName(k, t)}</a></li>`).join('')}</ul>
+<h2>Questions</h2>
+${faqHtml(faqs)}
+<p>More background: <a href="${BASE}guides/how-to-open-qbo-qfx-ofx-file/">How to open a QBO, QFX or OFX file</a> and <a href="${BASE}guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a>.</p>
+</section>
+</div>`;
+    write(slug + 'index.html', layout({ rel: slug + 'index.html', tool: true, priority: '0.9',
+      title: `${v.name} File Viewer – Open .${k} Files Online, Free and Private | TidyStatement`,
+      desc: `Open and view a .${k} file in your browser without ${v.app.split(',')[0]}. See every transaction, then save as Excel or CSV. The file is never uploaded.`,
+      body, jsonld: [crumbLd(cr), faqLd(faqs)] }));
+  }
+}
+
+/* ---------- bank x destination ---------- */
+function bankTargets() {
+  const list = BANKS.map(([name, cc, type]) => ({ name, cc, type, slug: slugify(name) }));
+  const T = {
+    'to-excel': { to: 'excel', id: 'xlsx', label: 'Excel', h: n => `Convert a ${n} statement to Excel`, t: n => `Convert ${n} Statement to Excel (PDF or CSV) – Private | TidyStatement` },
+    'to-quickbooks': { to: 'qbo', id: 'qbo', label: 'QuickBooks', h: n => `Import a ${n} statement into QuickBooks`, t: n => `Import ${n} Statement into QuickBooks – PDF or CSV to QBO | TidyStatement` }
+  };
+  for (const b of list) for (const key of Object.keys(T)) {
+    const t = T[key], C = COUNTRIES[b.cc], isCard = b.type === 'card', what = isCard ? 'card statement' : 'statement';
+    const slug = `bank/${b.slug}/${key}/`;
+    const cr = [['Home', ''], ['Banks', 'banks/'], [b.name, `bank/${b.slug}/`], [t.label, slug]];
+    const faqs = key === 'to-excel' ? [
+      [`Can I open a ${b.name} PDF statement in Excel?`, `Not directly: a PDF has no rows or columns. Convert it first. Drop the ${what} here and download an .xlsx file in which dates are real dates and amounts are real numbers.`],
+      [`Does ${b.name} offer an Excel download?`, `Many banks offer a CSV export for recent transactions but not for older statement periods, and the export often needs cleaning up. Converting the PDF ${what} works for any period you can download.`],
+      ['Is my statement uploaded?', 'No. The conversion runs in your browser and the file never leaves your device.']
+    ] : [
+      [`Does this work with QuickBooks Desktop and QuickBooks Online?`, 'Yes. Download the .qbo file for QuickBooks Desktop (File → Utilities → Import → Web Connect Files). For QuickBooks Online you can upload the same .qbo, or choose the QuickBooks Online CSV format instead.'],
+      [`${b.name} does not offer a QuickBooks download for the months I need. Will this help?`, `Yes. Bank downloads usually cover only recent months. A PDF ${what} for any period can be converted to a .qbo file here.`],
+      ['Is my statement uploaded?', 'No. The conversion runs in your browser and the file never leaves your device.']
+    ];
+    const body = `
+<div class="wrap">
+<section class="hero">${crumbs(cr)}
+<h1>${esc(t.h(b.name))}</h1>
+<p class="lead">${key === 'to-excel' ? `Turn a ${esc(b.name)} PDF or CSV ${what} into a clean Excel workbook with real dates and amounts.` : `Turn a ${esc(b.name)} PDF or CSV ${what} into a .qbo file QuickBooks can import.`} It runs in your browser, so the statement is never uploaded.</p>
+${ticks}
+</section>
+${toolBlock({ to: t.id, order: C.order, currency: C.currency })}
+<section class="section prose">
+<h2>Steps</h2>
+${steps([`<strong>Download the ${what} from ${esc(b.name)}.</strong> Sign in, open the account and find Statements or Documents for the PDF. A CSV export from the transaction list also works.`, `<strong>Drop it on this page.</strong> Check the rows in the preview. ${isCard ? 'For a card statement tick “Flip signs” so purchases are negative.' : 'When the statement prints a running balance, each row is checked against it.'}`, `<strong>Download ${t.label === 'Excel' ? 'the Excel file' : 'the .qbo file'}.</strong> ${t.label} is already selected.${key === 'to-quickbooks' ? ` Set the account type to ${isCard ? 'Credit card' : 'Bank or Savings'} first.` : ''}`, ...IMPORT_STEPS[t.to].slice(0, key === 'to-excel' ? 1 : 2)])}
+<h2>About ${esc(b.name)} ${what}s</h2>
+<p>${TYPE_COPY[b.type](esc(b.name))}</p>
+<p>Statements in ${C.name === 'Worldwide' ? 'this format' : esc(C.name)} typically show dates like ${C.dateEx} and columns such as ${C.cols}. These are detected automatically; ambiguous dates are read ${C.order === 'DMY' ? 'day first' : 'month first'} on this page.</p>
+<h2>Questions</h2>
+${faqHtml(faqs)}
+<p>See also: <a href="${BASE}bank/${b.slug}/">${esc(b.name)} statement converter</a> · <a href="${BASE}bank/${b.slug}/${key === 'to-excel' ? 'to-quickbooks' : 'to-excel'}/">${esc(b.name)} to ${key === 'to-excel' ? 'QuickBooks' : 'Excel'}</a> · <a href="${BASE}convert/pdf-to-${t.to}/">PDF to ${t.to === 'qbo' ? 'QBO' : 'Excel'}</a></p>
+<p class="muted">TidyStatement is not affiliated with ${esc(b.name)} or Intuit. Names are used only to describe compatibility.</p>
+</section>
+</div>`;
+    write(slug + 'index.html', layout({ rel: slug + 'index.html', tool: true, priority: '0.6', title: t.t(b.name),
+      desc: `${t.h(b.name)} in seconds. Works with PDF and CSV ${what}s, runs in your browser and never uploads the file. Free for up to 20 transactions.`,
+      body, jsonld: [crumbLd(cr), faqLd(faqs)] }));
+  }
+}
+
 function extras(bankCount) {
   const sm = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${u.loc}</loc><lastmod>${TODAY}</lastmod><priority>${u.priority}</priority></url>`).join('\n')}\n</urlset>\n`;
   write('sitemap.xml', sm);
@@ -397,5 +484,6 @@ ${GUIDES.map(g => `- [${g.title}](${SITE}guides/${g.slug}/): ${g.desc}`).join('\
   fs.writeFileSync(path.join(ROOT, 'build', 'urls.json'), JSON.stringify(urls.map(u => u.loc), null, 0));
 }
 
-home(); converters(); const n = banks(); guides(); staticPages(); extras(n);
+home(); converters(); const n = banks(); viewers(); bankTargets(); guides(); staticPages(); extras(n);
+if (CFG.cname) fs.writeFileSync(path.join(ROOT, 'CNAME'), CFG.cname + '\n');
 console.log(`built ${urls.length} indexable pages (${n} banks) with asset version ${V}`);

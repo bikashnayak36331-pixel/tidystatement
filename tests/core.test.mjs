@@ -108,6 +108,24 @@ eq('xlsx header', xrows[0].slice(0, 3), ['Date', 'Description', 'Amount']);
 const xan = TS.analyzeTable(xrows), xt = TS.buildTransactions(xrows, xan).txns;
 eq('xlsx round trip', xt.map(t => [t.date, t.amount, t.balance]), sample.map(t => [t.date, t.amount, t.balance]));
 
+// --- tidy-up helpers
+eq('tidy 1', TS.tidyDescription('CARD PURCHASE GROCERY MART #442 1234567890'), 'GROCERY MART #442');
+eq('tidy 2', TS.tidyDescription('POS DEBIT - COFFEE HOUSE XXXX1234'), 'COFFEE HOUSE');
+eq('tidy keeps plain', TS.tidyDescription('ACME PAYROLL'), 'ACME PAYROLL');
+eq('tidy never empty', TS.tidyDescription('PAYMENT'), 'PAYMENT');
+eq('cat groceries', TS.categorize('TESCO STORES 3344', -20), 'Groceries');
+eq('cat income', TS.categorize('ACME PAYROLL', 2000), 'Income');
+eq('cat income needs credit', TS.categorize('PAYROLL SERVICE FEE', -20), 'Fees and interest');
+eq('cat other', TS.categorize('ZZZ', -1), 'Other spending');
+eq('sort', TS.sortByDate([{ date: '2026-02-01' }, { date: '2026-01-01' }, { date: '2026-01-01', x: 1 }]).map(t => t.date + (t.x || '')), ['2026-01-01', '2026-01-011', '2026-02-01']);
+const dd = TS.removeDuplicates([{ date: '2026-01-01', amount: -5, description: 'A', balance: 10, _f: 1 }, { date: '2026-01-01', amount: -5, description: 'A', balance: 10, _f: 1 }, { date: '2026-01-01', amount: -5, description: 'a', balance: 10, _f: 2 }]);
+eq('dedupe only across files', [dd.txns.length, dd.removed], [2, 1]);
+const st = TS.summaryTables(sample);
+eq('summary months', st.months, [['2026-01', 3, 2000, 154.75, 1845.25]]);
+const xs = fflate.unzipSync(TS.toXLSX(sample, fflate, { summary: true }));
+ok('xlsx summary sheet', !!xs['xl/worksheets/sheet2.xml'] && fflate.strFromU8(xs['xl/workbook.xml']).includes('Summary') && fflate.strFromU8(xs['xl/worksheets/sheet2.xml']).includes('By category'));
+ok('csv has category', TS.toCSV(sample).split('\r\n')[0].includes('Category'));
+
 // --- PDF layouts
 const fx = path.join(here, 'fixtures');
 if (fs.existsSync(path.join(fx, 'expected.json'))) {

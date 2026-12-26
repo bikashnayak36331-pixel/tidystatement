@@ -704,6 +704,70 @@
     return { matched: best.matched, total: best.total, newestFirst: best === b && b.matched > f.matched };
   }
 
+
+  /* ---------- tidy-up helpers ---------- */
+  var CATS = [
+    ['Income', /\b(payroll|salary|wages|direct dep|dividend|pension|neft cr|salary cr|hmrc|tax refund|interest (paid|payment|earned|credit)|bacs credit)\b/i, 1],
+    ['Transfers', /\b(transfer|xfer|zelle|venmo|paypal|wise|revolut|imps|neft|rtgs|upi|faster payment|standing order|to savings|from savings|wire)\b/i, 0],
+    ['Cash', /\b(atm|cash withdrawal|cash deposit|atw|cashpoint)\b/i, 0],
+    ['Fees and interest', /\b(fee|fees|service charge|overdraft|interest charge|finance charge|late charge|commission|gst on|bank charges)\b/i, 0],
+    ['Taxes', /\b(irs|hmrc|ato|cra|tax payment|vat|gst payment|tds|income tax)\b/i, 0],
+    ['Rent and housing', /\b(rent|mortgage|landlord|housing|apts|apartments|council tax|property tax|hoa)\b/i, 0],
+    ['Utilities and bills', /\b(electric|electricity|gas co|water|sewer|utility|utilities|broadband|internet|telecom|mobile|phone bill|verizon|comcast|vodafone|airtel|jio|bt group|energy|power co)\b/i, 0],
+    ['Insurance', /\b(insurance|insur|premium|lic of india|geico|allstate|aviva|axa)\b/i, 0],
+    ['Groceries', /\b(grocery|groceries|supermarket|mart|tesco|sainsbury|asda|aldi|lidl|walmart|kroger|safeway|costco|whole foods|trader joe|coles|woolworths|big bazaar|dmart)\b/i, 0],
+    ['Eating out', /\b(restaurant|cafe|coffee|starbucks|mcdonald|kfc|pizza|burger|doordash|uber eats|deliveroo|swiggy|zomato|bar|pub|diner|bakery)\b/i, 0],
+    ['Transport and fuel', /\b(fuel|petrol|gas station|shell|bp|chevron|exxon|uber|lyft|ola|taxi|train|rail|metro|tfl|bus|airline|airways|flight|parking|toll)\b/i, 0],
+    ['Subscriptions and software', /\b(netflix|spotify|subscription|streaming|adobe|microsoft|google|apple\.com|amazon prime|dropbox|github|openai|membership)\b/i, 0],
+    ['Health', /\b(pharmacy|chemist|hospital|clinic|dental|doctor|medical|cvs|walgreens|boots)\b/i, 0],
+    ['Shopping', /\b(amazon|ebay|store|shop|retail|target|ikea|hardware|flipkart|myntra|mall|online store)\b/i, 0]
+  ];
+  function categorize(description, amount) {
+    var d = String(description || '');
+    for (var i = 0; i < CATS.length; i++) {
+      if (CATS[i][2] && amount < 0) continue;
+      if (CATS[i][1].test(d)) return CATS[i][0];
+    }
+    return amount >= 0 ? 'Other income' : 'Other spending';
+  }
+  // Strips card-processor noise so payee names are readable and match better in accounting software.
+  function tidyDescription(s) {
+    var t = clean(s);
+    t = t.replace(/^(pos|card|debit card|credit card|visa|mastercard|checkcard|check card|recurring|contactless|online|web|pending)\s+(purchase|payment|transaction|debit|withdrawal)?\s*[-:*]?\s*/i, '');
+    t = t.replace(/^(purchase|payment to|card payment to|payment|ach debit|ach credit|ach|dd|direct debit|pos debit|debit)\s*[-:*]?\s+/i, '');
+    t = t.replace(/^\d{2}[\/-]\d{2}\s+/, '');
+    t = t.replace(/\s[#*]?\d{6,}\b/g, '').replace(/\b[xX*]{4,}\d{2,6}\b/g, '').replace(/\s+(card|crd)\s*\d{4}\b/i, '');
+    t = t.replace(/\s{2,}/g, ' ').replace(/^[\s\-*:]+|[\s\-*:]+$/g, '');
+    return t || clean(s);
+  }
+  function sortByDate(txns) {
+    return txns.map(function (t, i) { return [t, i]; }).sort(function (a, b) { return a[0].date < b[0].date ? -1 : a[0].date > b[0].date ? 1 : a[1] - b[1]; }).map(function (x) { return x[0]; });
+  }
+  // Drops rows that repeat an earlier row from a different file (overlapping statement periods).
+  function removeDuplicates(txns) {
+    var seen = {}, out = [], removed = 0;
+    txns.forEach(function (t) {
+      var k = t.date + '|' + t.amount.toFixed(2) + '|' + clean(t.description).toLowerCase() + '|' + (t.balance == null ? '' : t.balance.toFixed(2));
+      if (seen[k] != null && seen[k] !== t._f) { removed++; return; }
+      if (seen[k] == null) seen[k] = t._f == null ? -1 : t._f;
+      out.push(t);
+    });
+    return { txns: out, removed: removed };
+  }
+  function summaryTables(txns) {
+    var months = {}, cats = {};
+    txns.forEach(function (t) {
+      var m = t.date.slice(0, 7), c = t.category || categorize(t.description, t.amount);
+      months[m] = months[m] || { inn: 0, out: 0, n: 0 };
+      cats[c] = cats[c] || { inn: 0, out: 0, n: 0 };
+      [months[m], cats[c]].forEach(function (o) { o.n++; if (t.amount >= 0) o.inn += t.amount; else o.out += -t.amount; });
+    });
+    return {
+      months: Object.keys(months).sort().map(function (k) { return [k, months[k].n, round2(months[k].inn), round2(months[k].out), round2(months[k].inn - months[k].out)]; }),
+      categories: Object.keys(cats).sort(function (a, b) { return (cats[b].out + cats[b].inn) - (cats[a].out + cats[a].inn); }).map(function (k) { return [k, cats[k].n, round2(cats[k].inn), round2(cats[k].out), round2(cats[k].inn - cats[k].out)]; })
+    };
+  }
+
   /* ---------- exports ---------- */
   function csvCell(v) { v = v == null ? '' : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function fmtDate(isoDate, fmt) {
@@ -728,12 +792,12 @@
       var hasBal = txns.some(function (t) { return t.balance != null; });
       var head = ['Date', 'Description', 'Amount', 'Money out', 'Money in'];
       if (hasBal) head.push('Balance');
-      head.push('Reference');
+      head.push('Category', 'Reference');
       rows.push(head);
       txns.forEach(function (t) {
         var r = [fmtDate(t.date, df), full(t), t.amount.toFixed(2), t.amount < 0 ? (-t.amount).toFixed(2) : '', t.amount >= 0 ? t.amount.toFixed(2) : ''];
         if (hasBal) r.push(t.balance == null ? '' : t.balance.toFixed(2));
-        r.push(t.ref || '');
+        r.push(t.category || categorize(t.description, t.amount), t.ref || '');
         rows.push(r);
       });
     }
@@ -800,11 +864,12 @@
   }
   function xmlEsc(s) { return String(s == null ? '' : s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function colName(i) { var s = ''; i++; while (i > 0) { var r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
-  function toXLSX(txns, fflate) {
+  function toXLSX(txns, fflate, opts) {
+    opts = opts || {};
     var hasBal = txns.some(function (t) { return t.balance != null; });
     var head = ['Date', 'Description', 'Amount', 'Money out', 'Money in'];
     if (hasBal) head.push('Balance');
-    head.push('Reference');
+    head.push('Category', 'Reference');
     function serial(isoDate) { var p = isoDate.split('-'); return Math.round((Date.UTC(+p[0], +p[1] - 1, +p[2]) - Date.UTC(1899, 11, 30)) / 86400000); }
     var rowsXml = '<row r="1">' + head.map(function (h, i) { return '<c r="' + colName(i) + '1" t="inlineStr" s="1"><is><t>' + xmlEsc(h) + '</t></is></c>'; }).join('') + '</row>';
     txns.forEach(function (t, idx) {
@@ -813,20 +878,36 @@
       function str(v) { if (v) cells += '<c r="' + colName(c) + r + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>'; c++; }
       num(serial(t.date), 2); str(full(t)); num(t.amount, 3); num(t.amount < 0 ? -t.amount : '', 3); num(t.amount >= 0 ? t.amount : '', 3);
       if (hasBal) num(t.balance, 3);
-      str(t.ref || '');
+      str(t.category || categorize(t.description, t.amount)); str(t.ref || '');
       rowsXml += '<row r="' + r + '">' + cells + '</row>';
     });
-    var widths = [12, 48, 14, 14, 14]; if (hasBal) widths.push(14); widths.push(16);
+    var widths = [12, 48, 14, 14, 14]; if (hasBal) widths.push(14); widths.push(24, 16);
+    var sumXml = '';
+    if (opts.summary) {
+      var st = summaryTables(txns), rn = 0;
+      var srow = function (vals, bold) {
+        rn++;
+        sumXml += '<row r="' + rn + '">' + vals.map(function (v, i) {
+          if (v === '' || v == null) return '';
+          return typeof v === 'number' ? '<c r="' + colName(i) + rn + '" s="' + (i === 1 ? 0 : 3) + '"><v>' + v + '</v></c>' : '<c r="' + colName(i) + rn + '" t="inlineStr"' + (bold ? ' s="1"' : '') + '><is><t>' + xmlEsc(v) + '</t></is></c>';
+        }).join('') + '</row>';
+      };
+      srow(['By month', 'Transactions', 'Money in', 'Money out', 'Net'], true);
+      st.months.forEach(function (m) { srow(m); });
+      srow([]); srow(['By category', 'Transactions', 'Money in', 'Money out', 'Net'], true);
+      st.categories.forEach(function (c) { srow(c); });
+    }
     var cols = '<cols>' + widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>';
     var X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
     var files = {
-      '[Content_Types].xml': X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+      '[Content_Types].xml': X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + (sumXml ? '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' : '') + '</Types>',
       '_rels/.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-      'xl/workbook.xml': X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Transactions" sheetId="1" r:id="rId1"/></sheets></workbook>',
-      'xl/_rels/workbook.xml.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+      'xl/workbook.xml': X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Transactions" sheetId="1" r:id="rId1"/>' + (sumXml ? '<sheet name="Summary" sheetId="2" r:id="rId3"/>' : '') + '</sheets></workbook>',
+      'xl/_rels/workbook.xml.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + (sumXml ? '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>' : '') + '</Relationships>',
       'xl/styles.xml': X + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>',
       'xl/worksheets/sheet1.xml': X + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' + cols + '<sheetData>' + rowsXml + '</sheetData></worksheet>'
     };
+    if (sumXml) files['xl/worksheets/sheet2.xml'] = X + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="5" width="15" customWidth="1"/></cols><sheetData>' + sumXml + '</sheetData></worksheet>';
     var zipIn = {};
     Object.keys(files).forEach(function (k) { zipIn[k] = fflate.strToU8(files[k]); });
     return fflate.zipSync(zipIn, { level: 6 });
@@ -843,6 +924,7 @@
     parseCSV: parseCSV, sniffDelimiter: sniffDelimiter, analyzeTable: analyzeTable, buildTransactions: buildTransactions,
     parseOFX: parseOFX, parseQIF: parseQIF, parseXLSX: parseXLSX,
     linesFromItems: linesFromItems, extractFromPdfItems: extractFromPdfItems, reconcile: reconcile,
-    toCSV: toCSV, toOFX: toOFX, toQIF: toQIF, toXLSX: toXLSX, summarize: summarize, fmtDate: fmtDate
+    toCSV: toCSV, toOFX: toOFX, toQIF: toQIF, toXLSX: toXLSX, summarize: summarize, fmtDate: fmtDate,
+    categorize: categorize, tidyDescription: tidyDescription, sortByDate: sortByDate, removeDuplicates: removeDuplicates, summaryTables: summaryTables
   };
 });

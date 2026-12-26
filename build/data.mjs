@@ -252,3 +252,91 @@ export const GUIDES = [
 <h2>Doing all seven at once</h2>
 <p>TidyStatement handles each of these automatically. Drop the CSV exactly as the bank exported it and it finds the header row, works out which columns are which, merges split amounts, applies DR/CR markers, detects the date order and the number format, and skips non-transaction lines. Then pick the layout you need: <a href="{BASE}convert/csv-to-quickbooks-online/">QuickBooks Online</a>, <a href="{BASE}convert/csv-to-xero/">Xero</a>, <a href="{BASE}convert/csv-to-ynab/">YNAB</a>, <a href="{BASE}convert/csv-to-qbo/">QBO</a>, <a href="{BASE}convert/csv-to-ofx/">OFX</a> or a clean <a href="{BASE}convert/csv-to-excel/">Excel</a> file. The file never leaves your computer.</p>` }
 ];
+
+export const MORE_GUIDES = [
+  {
+    slug: 'how-to-open-qbo-qfx-ofx-file', title: 'How to open a QBO, QFX or OFX file without QuickBooks or Quicken',
+    desc: 'Three ways to see what is inside a bank download file, and how to turn it into a spreadsheet.',
+    body: `
+<p>A .qbo, .qfx or .ofx file is what you get when you choose “Download to QuickBooks”, “Download to Quicken” or “Money” in online banking. Double-clicking it only works if the matching program is installed. If you just want to see the transactions, or get them into a spreadsheet, you do not need that program at all.</p>
+<h2>Option 1: open it in a viewer</h2>
+<p>Drop the file onto the <a href="{BASE}tools/qbo-viewer/">QBO viewer</a>, <a href="{BASE}tools/qfx-viewer/">QFX viewer</a> or <a href="{BASE}tools/ofx-viewer/">OFX viewer</a>. The transactions are listed with date, description and amount, with totals for money in and money out. The file is read on your own device and is not uploaded.</p>
+<h2>Option 2: convert it to Excel or CSV</h2>
+<p>In the same viewer choose Excel or CSV and download. Dates become real dates and amounts real numbers, so you can sort, filter and total straight away. See <a href="{BASE}convert/qbo-to-excel/">QBO to Excel</a> and <a href="{BASE}convert/ofx-to-csv/">OFX to CSV</a>.</p>
+<h2>Option 3: open it in a text editor</h2>
+<p>All three formats are plain text. Open the file in Notepad or TextEdit and you will see a short header followed by blocks like this:</p>
+<pre><code>&lt;STMTTRN&gt;
+&lt;TRNTYPE&gt;DEBIT
+&lt;DTPOSTED&gt;20260105120000
+&lt;TRNAMT&gt;-45.00
+&lt;FITID&gt;20260105a1b2c3
+&lt;NAME&gt;COFFEE HOUSE
+&lt;/STMTTRN&gt;</code></pre>
+<p><code>DTPOSTED</code> is the date (year, month, day), <code>TRNAMT</code> the amount with money out as negative, <code>NAME</code> the payee and <code>FITID</code> a unique ID that stops the same transaction being imported twice. Readable, but not practical for more than a handful of rows.</p>
+<h2>What is the difference between the three?</h2>
+<p>Very little. QBO and QFX are OFX files with one extra line that names the bank for QuickBooks or Quicken. That is why one viewer can read all of them. More detail in <a href="{BASE}guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a>.</p>` },
+  {
+    slug: 'quicken-wont-import-qif-or-qfx', title: 'Quicken will not import your QIF or QFX file: what is going on and what to do',
+    desc: 'Why Quicken greys out bank accounts for QIF imports, why a QFX file is refused, and the workarounds for each.',
+    body: `
+<p>Quicken accepts two kinds of bank file, and each fails in its own way.</p>
+<h2>QIF: the account you want is missing from the list</h2>
+<p>Modern Quicken for Windows only lets you import QIF files into certain account types, such as cash accounts. Checking, savings and credit card accounts are left out of the import list on purpose, because Quicken wants those accounts fed by Web Connect (QFX) instead.</p>
+<p>Two ways round it:</p>
+<ul><li><strong>Use QFX instead.</strong> Convert the same statement to QFX with the <a href="{BASE}convert/csv-to-qfx/">CSV to QFX</a>, <a href="{BASE}convert/pdf-to-qfx/">PDF to QFX</a> or <a href="{BASE}convert/qif-to-qfx/">QIF to QFX</a> converter and import with File → File Import → Web Connect (.QFX) File.</li>
+<li><strong>Import into a cash account, then move.</strong> Create a temporary cash account, import the QIF into it, select all the transactions and move them to the real account.</li></ul>
+<h2>QIF: dates come in wrong</h2>
+<p>QIF has no fixed date format. A file written day-first and read month-first puts 3 April on 4 March and rejects anything after the 12th. Re-create the file with the date order your Quicken expects. In TidyStatement you choose MM/DD/YYYY or DD/MM/YYYY before downloading.</p>
+<h2>QFX: Quicken refuses the file</h2>
+<p>A QFX file names the bank it came from with an ID (<code>INTU.BID</code>). Quicken checks that ID against its list of participating institutions. If the ID is missing, unknown, or belongs to a bank that no longer supports Web Connect, the import is refused even though the transactions are fine. Files from simple converters and renamed .ofx files often have no ID at all.</p>
+<p>Re-create the file with an ID Quicken recognises. In TidyStatement, load the statement (or the rejected QFX itself), choose Quicken (.qfx) and keep the default bank ID, or choose Custom and enter the ID from a QFX file your own bank has issued.</p>
+<h2>QFX: imported transactions do not appear</h2>
+<p>Quicken skips transactions whose IDs it has already seen for that account. Importing the same period twice shows nothing new the second time. This is the duplicate protection working, not a failure.</p>` },
+  {
+    slug: 'merge-multiple-bank-statements-into-one-excel-file', title: 'How to merge several bank statements into one Excel file',
+    desc: 'Combine a year of monthly PDF or CSV statements into a single sorted spreadsheet, without duplicates.',
+    body: `
+<p>Tax returns, loan applications and year-end bookkeeping all ask for the same thing: every transaction for a period in one place. Banks hand you twelve separate monthly statements instead. Here is how to combine them.</p>
+<h2>The quick way</h2>
+<ol><li>Open the <a href="{BASE}convert/pdf-to-excel/">PDF to Excel converter</a>.</li>
+<li>Select all the statements at once (hold Ctrl or Cmd while clicking, or drag the whole folder’s files in). PDFs, CSVs and Excel files can be mixed.</li>
+<li>Tick <strong>Sort by date</strong> so the months run in order whatever order the files were added in.</li>
+<li>Leave <strong>Remove duplicates across files</strong> ticked. If two statements overlap by a few days, the repeated rows are dropped and you are told how many.</li>
+<li>Download Excel. You get one Transactions sheet with every row and, with Pro, a Summary sheet with totals by month and by category.</li></ol>
+<p>The free version downloads the first 20 rows of the combined list, so a full year of statements needs Pro ($19 once). All rows are shown on screen first, so you can check the result before paying.</p>
+<h2>Doing it by hand in Excel</h2>
+<p>If you already have each month as a CSV with identical columns, put the files in one folder and use <strong>Data → Get Data → From File → From Folder</strong>, then Combine. Power Query stacks the files into one table. It only works when every file has the same layout, and it will not remove overlapping rows unless you add a Remove Duplicates step, which also deletes genuine repeat payments on the same day.</p>
+<h2>Checking nothing is missing</h2>
+<ul><li>The first balance of each month should equal the last balance of the month before.</li>
+<li>The monthly totals on the Summary sheet should match the “total deposits” and “total withdrawals” printed on each statement.</li>
+<li>Look for gaps: a month with no transactions usually means a statement was left out.</li></ul>
+<h2>Accounts with different currencies or owners</h2>
+<p>Keep each account in its own file. Mixing two accounts in one sheet makes balances meaningless and makes transfers between them look like income and spending.</p>` },
+  {
+    slug: 'bank-statement-to-excel-for-tax-return', title: 'Turning bank statements into a spreadsheet for your tax return or accountant',
+    desc: 'What your accountant actually needs from your bank statements, and how to produce it in a few minutes.',
+    body: `
+<p>If you are self-employed, a landlord, or run a small company without bookkeeping software, tax time usually means handing over a pile of PDF statements. Accountants then charge for the hours spent typing them up. Sending a clean spreadsheet instead saves that cost and gets you answers faster.</p>
+<h2>What a useful spreadsheet looks like</h2>
+<ul><li><strong>One row per transaction</strong>, with the date in one column and the amount in one column.</li>
+<li><strong>Money out negative, money in positive</strong>, or separate “Money out” and “Money in” columns. TidyStatement gives both.</li>
+<li><strong>The whole tax year in one sheet</strong>, in date order, with no repeated rows.</li>
+<li><strong>A category column</strong> so obvious items (fuel, software, rent, bank fees) are already grouped. Categories are a starting point: your accountant decides what is allowable.</li></ul>
+<h2>Producing it</h2>
+<ol><li>Download each statement for the tax year from online banking as PDF, or export the transactions as CSV if your bank allows a custom date range.</li>
+<li>Open the <a href="{BASE}">converter</a> and add all the files together.</li>
+<li>Tick <strong>Sort by date</strong> and <strong>Tidy descriptions</strong>, then check the totals against your statements.</li>
+<li>Download Excel. With Pro, a Summary sheet shows totals by month and by category, which is often what the accountant asks for first.</li></ol>
+<h2>Keep business and personal apart</h2>
+<p>If business payments went through a personal account, do not delete the personal rows. Add a column marking each row business or personal instead. An accountant needs to see the full account to be sure nothing was missed.</p>
+<h2>Privacy</h2>
+<p>Statements contain everything about your finances. TidyStatement converts them inside your browser, so they are not uploaded to us or anyone else. Send the finished spreadsheet to your accountant through whatever secure channel they provide.</p>
+<p class="muted">This guide is about preparing records. It is not tax advice.</p>` }
+];
+
+export const VIEWERS = {
+  qbo: { name: 'QBO', app: 'QuickBooks', what: 'A .qbo file is the Web Connect download banks offer for QuickBooks. Inside are a short header, the bank ID (INTU.BID), the account number and type, and one block per transaction with its date, amount, payee, memo and unique ID.' },
+  qfx: { name: 'QFX', app: 'Quicken', what: 'A .qfx file is the Web Connect download banks offer for Quicken. It holds a header, the bank ID Quicken checks (INTU.BID), the account details and one block per transaction.' },
+  ofx: { name: 'OFX', app: 'Microsoft Money, GnuCash or Xero', what: 'An .ofx file is the open standard for bank downloads. It holds the account details and one block per transaction with date, amount, payee, memo and a unique ID.' },
+  qif: { name: 'QIF', app: 'Quicken', what: 'A .qif file is a simple text list: for each transaction a line for the date, one for the amount, one for the payee and one for the memo, separated by a ^ line.' }
+};

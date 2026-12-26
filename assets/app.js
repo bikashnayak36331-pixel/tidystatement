@@ -70,7 +70,7 @@
     modal.innerHTML = '<div class="in"><button class="x" aria-label="Close" data-close>×</button>' + (pro
       ? '<h2>Pro is active on this browser</h2><p>Thank you. Your licence key:</p><div class="keybox">' + esc(store('ts_key')) + '</div><p class="muted" style="margin-top:12px">Keep this key. Enter it on any other browser to unlock Pro there too.</p><button class="btn ghost" data-close>Close</button>'
       : '<h2>Unlock every transaction</h2><p class="muted">' + esc(reason || 'The free version exports the first ' + FREE_ROWS + ' transactions of each conversion.') + '</p>' +
-        '<ul><li><strong>Unlimited transactions</strong> and files</li><li>Every format: Excel, CSV, QBO, QFX, OFX, QIF, Xero, YNAB</li><li><strong>' + PRICE + ' once.</strong> No subscription, no account</li><li>Still 100% private: nothing is uploaded</li></ul>' +
+        '<ul><li><strong>Unlimited transactions</strong> and files</li><li>Every format: Excel, CSV, QBO, QFX, OFX, QIF, Xero, YNAB</li><li>Excel <strong>Summary sheet</strong>: totals by month and by category</li><li><strong>' + PRICE + ' once.</strong> No subscription, no account</li><li>Still 100% private: nothing is uploaded</li></ul>' +
         '<button class="btn big" style="width:100%" data-buy>Unlock Pro for ' + PRICE + ' — pay with PayPal or card</button>' +
         '<p class="muted center" style="font-size:.86rem;margin:10px 0 0">One-time payment handled by PayPal. Your key appears right after payment.</p>' +
         '<div class="sep"></div><label class="f" for="ts-key">Already have a licence key?</label><div class="rowf"><input class="field" id="ts-key" placeholder="TS-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false"><button class="btn ghost" data-activate>Activate</button></div><p class="msg" id="ts-key-msg" role="status"></p>' +
@@ -162,7 +162,8 @@
   var saved = {};
   try { saved = JSON.parse(store('ts_opts') || '{}'); } catch (e) {}
   var state = {
-    files: [], seq: 0, showAll: false,
+    files: [], seq: 0, showAll: false, removed: 0,
+    view: { tidy: !!saved.tidy, sort: !!saved.sort, dedupe: saved.dedupe !== false },
     format: FORMATS.some(function (f) { return f.id === preset; }) ? preset : 'xlsx',
     opts: { acctType: saved.acctType || 'CHECKING', currency: root.getAttribute('data-currency') || saved.currency || 'USD', acctId: '', intuBid: saved.intuBid || '3000', dateFormat: saved.dateFormat || (defOrder === 'DMY' ? 'DMY' : 'MDY'), csvDate: saved.csvDate || 'ISO' }
   };
@@ -258,7 +259,14 @@
     f.txns.forEach(function (t, i) { t._f = f.id; t._i = i; });
     if (!f.txns.length && !f.warnings.length) f.warnings.push('No transactions were found in this file.');
   }
-  function allTxns() { var out = []; state.files.forEach(function (f) { if (f.status === 'ok') out = out.concat(f.txns); }); return out; }
+  function allTxns() {
+    var out = []; state.files.forEach(function (f) { if (f.status === 'ok') out = out.concat(f.txns); });
+    state.removed = 0;
+    if (state.view.dedupe && state.files.length > 1) { var d = TS.removeDuplicates(out); out = d.txns; state.removed = d.removed; }
+    if (state.view.sort) out = TS.sortByDate(out);
+    return out;
+  }
+  function shown(t) { return state.view.tidy ? TS.tidyDescription(t.description) : t.description; }
 
   /* ---------- rendering ---------- */
   function dropHtml(compact) {
@@ -317,17 +325,18 @@
     h += state.files.map(adjustHtml).join('');
     if (tx.length) {
       var hasBal = tx.some(function (t) { return t.balance != null; }), limit = state.showAll ? tx.length : Math.min(tx.length, 150);
-      h += '<div class="tablewrap"><table class="tx"><thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th>' + (hasBal ? '<th class="num bal">Balance</th>' : '') + '<th></th></tr></thead><tbody>';
+      h += '<div class="viewopts"><label class="c"><input type="checkbox" data-view="tidy"' + (state.view.tidy ? ' checked' : '') + '> Tidy descriptions</label><label class="c"><input type="checkbox" data-view="sort"' + (state.view.sort ? ' checked' : '') + '> Sort by date</label>' + (state.files.length > 1 ? '<label class="c"><input type="checkbox" data-view="dedupe"' + (state.view.dedupe ? ' checked' : '') + '> Remove duplicates across files' + (state.removed ? ' <span class="badge">' + state.removed + ' removed</span>' : '') + '</label>' : '') + '</div>';
+      h += '<div class="tablewrap"><table class="tx"><thead><tr><th>Date</th><th>Description</th><th class="bal">Category</th><th class="num">Amount</th>' + (hasBal ? '<th class="num bal">Balance</th>' : '') + '<th></th></tr></thead><tbody>';
       for (var i = 0; i < limit; i++) {
         var t = tx[i];
-        h += '<tr><td class="date">' + t.date + '</td><td>' + esc(t.description) + (t.memo ? ' <span class="muted">· ' + esc(t.memo) + '</span>' : '') + '</td><td class="num ' + (t.amount < 0 ? 'neg' : 'pos') + '">' + money(t.amount) + '</td>' + (hasBal ? '<td class="num bal">' + (t.balance == null ? '' : money(t.balance)) + '</td>' : '') + '<td class="act"><button class="mini" type="button" title="Flip the sign of this row" aria-label="Flip sign" data-rowflip="' + t._f + ':' + t._i + '">±</button> <button class="mini" type="button" title="Remove this row" aria-label="Remove row" data-rowdel="' + t._f + ':' + t._i + '">×</button></td></tr>';
+        h += '<tr><td class="date">' + t.date + '</td><td>' + esc(shown(t)) + (t.memo ? ' <span class="muted">· ' + esc(t.memo) + '</span>' : '') + '</td><td class="bal muted">' + esc(TS.categorize(t.description, t.amount)) + '</td><td class="num ' + (t.amount < 0 ? 'neg' : 'pos') + '">' + money(t.amount) + '</td>' + (hasBal ? '<td class="num bal">' + (t.balance == null ? '' : money(t.balance)) + '</td>' : '') + '<td class="act"><button class="mini" type="button" title="Flip the sign of this row" aria-label="Flip sign" data-rowflip="' + t._f + ':' + t._i + '">±</button> <button class="mini" type="button" title="Remove this row" aria-label="Remove row" data-rowdel="' + t._f + ':' + t._i + '">×</button></td></tr>';
       }
       h += '</tbody></table>' + (limit < tx.length ? '<div class="more"><button class="linkbtn" type="button" data-showall>Show all ' + tx.length + ' rows</button></div>' : '') + '</div>';
       var locked = !pro && tx.length > FREE_ROWS;
       h += '<div class="export"><h3>Download as</h3><div class="formats" role="group" aria-label="Output format">' + FORMATS.map(function (f) { return '<button type="button" data-format="' + f.id + '" aria-pressed="' + (state.format === f.id) + '">' + f.label + (f.sub ? ' <small>' + f.sub + '</small>' : '') + '</button>'; }).join('') + '</div>' + optsHtml() +
         '<div class="go">' + (locked
-          ? '<button class="btn big" type="button" data-unlock>Unlock all ' + tx.length + ' transactions — ' + PRICE + ' once</button><button class="btn big ghost" type="button" data-download>Download first ' + FREE_ROWS + ' free</button><p class="hint">All ' + tx.length + ' rows are shown above so you can check the result before paying. The free download includes the first ' + FREE_ROWS + '.</p>'
-          : '<button class="btn big" type="button" data-download>Download ' + tx.length + ' transaction' + (tx.length === 1 ? '' : 's') + '</button>' + (pro ? '<span class="probadge">Pro ✓ unlimited</span>' : '<p class="hint">Free for up to ' + FREE_ROWS + ' transactions per conversion.</p>')) + '</div></div>';
+          ? '<button class="btn big" type="button" data-unlock>Unlock all ' + tx.length + ' transactions — ' + PRICE + ' once</button><button class="btn big ghost" type="button" data-download>Download first ' + FREE_ROWS + ' free</button><p class="hint">All ' + tx.length + ' rows are shown above so you can check the result before paying. The free download includes the first ' + FREE_ROWS + '. Pro also adds a Summary sheet (totals by month and category) to Excel downloads.</p>'
+          : '<button class="btn big" type="button" data-download>Download ' + tx.length + ' transaction' + (tx.length === 1 ? '' : 's') + '</button>' + (pro ? '<span class="probadge">Pro ✓ unlimited</span>' : '<p class="hint">Free for up to ' + FREE_ROWS + ' transactions per conversion. Pro adds a Summary sheet (totals by month and category) to Excel downloads.</p>')) + '</div></div>';
     }
     h += '<div style="margin-top:16px">' + dropHtml(true) + '</div>';
     root.innerHTML = h;
@@ -337,9 +346,9 @@
   function download() {
     var tx = allTxns(), pro = isPro();
     if (!tx.length) return;
-    var rows = (pro ? tx : tx.slice(0, FREE_ROWS)).map(function (t) { return { date: t.date, description: t.description, memo: t.memo, amount: t.amount, balance: t.balance, ref: t.ref }; });
+    var rows = (pro ? tx : tx.slice(0, FREE_ROWS)).map(function (t) { return { date: t.date, description: shown(t), memo: t.memo, amount: t.amount, balance: t.balance, ref: t.ref, category: TS.categorize(t.description, t.amount) }; });
     var fmt = FORMATS.filter(function (f) { return f.id === state.format; })[0], o = state.opts, data;
-    if (fmt.id === 'xlsx') data = TS.toXLSX(rows, window.fflate);
+    if (fmt.id === 'xlsx') data = TS.toXLSX(rows, window.fflate, { summary: pro });
     else if (fmt.id === 'csv') data = '\uFEFF' + TS.toCSV(rows, 'generic', { dateFormat: o.csvDate });
     else if (fmt.id === 'xero') data = TS.toCSV(rows, 'xero');
     else if (fmt.id === 'qbocsv') data = TS.toCSV(rows, 'quickbooks', { dateFormat: o.dateFormat });
@@ -354,7 +363,7 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
     ping('ev', 'export_' + fmt.id + (pro ? '_pro' : tx.length > FREE_ROWS ? '_capped' : '_free'));
   }
-  function saveOpts() { store('ts_opts', JSON.stringify({ acctType: state.opts.acctType, currency: state.opts.currency, intuBid: state.opts.intuBid, dateFormat: state.opts.dateFormat, csvDate: state.opts.csvDate })); }
+  function saveOpts() { store('ts_opts', JSON.stringify({ tidy: state.view.tidy, sort: state.view.sort, dedupe: state.view.dedupe, acctType: state.opts.acctType, currency: state.opts.currency, intuBid: state.opts.intuBid, dateFormat: state.opts.dateFormat, csvDate: state.opts.csvDate })); }
   function fileById(id) { return state.files.filter(function (f) { return f.id === +id; })[0]; }
 
   /* ---------- events ---------- */
@@ -386,6 +395,7 @@
     }
     if (t.hasAttribute('data-order')) { f = fileById(t.getAttribute('data-order')); f.dateOrder = t.value; f.open = true; compute(f); render(); return; }
     if (t.hasAttribute('data-flip')) { f = fileById(t.getAttribute('data-flip')); f.flip = t.checked; f.open = true; compute(f); render(); return; }
+    if (t.hasAttribute('data-view')) { state.view[t.getAttribute('data-view')] = t.checked; saveOpts(); render(); return; }
     if (t.hasAttribute('data-opt')) {
       var k = t.getAttribute('data-opt'), v = t.value;
       if (k === 'intuBid' && v === 'custom') { v = (window.prompt('Enter the bank ID (INTU.BID) to write into the file:', '') || '3000').replace(/\D/g, '') || '3000'; }
