@@ -280,7 +280,7 @@
     if (f === 'qbo' || f === 'qfx' || f === 'ofx') {
       h += acct + '<label class="f">Currency<input type="text" class="field" data-opt="currency" maxlength="3" value="' + esc(o.currency) + '"></label>' +
         '<label class="f">Account number (optional)<input type="text" class="field" data-opt="acctId" value="' + esc(o.acctId) + '" placeholder="Last digits are enough"></label>';
-      if (f !== 'ofx') h += '<label class="f">Bank ID for ' + (f === 'qbo' ? 'QuickBooks' : 'Quicken') + '<select data-opt="intuBid"><option value="3000"' + (o.intuBid === '3000' ? ' selected' : '') + '>Default (3000) — works for most imports</option><option value="10898"' + (o.intuBid === '10898' ? ' selected' : '') + '>10898</option><option value="custom"' + (o.intuBid !== '3000' && o.intuBid !== '10898' ? ' selected' : '') + '>Custom…</option></select></label>';
+      if (f !== 'ofx') h += '<label class="f">Bank ID for ' + (f === 'qbo' ? 'QuickBooks' : 'Quicken') + '<select data-opt="intuBid"><option value="3000"' + (o.intuBid === '3000' ? ' selected' : '') + '>Default (3000)</option><option value="10898"' + (o.intuBid === '10898' ? ' selected' : '') + '>10898</option><option value="custom"' + (o.intuBid !== '3000' && o.intuBid !== '10898' ? ' selected' : '') + '>Custom…</option></select></label>';
     } else if (f === 'qif') {
       h += acct + '<label class="f">Date format<select data-opt="dateFormat"><option value="MDY"' + (o.dateFormat === 'MDY' ? ' selected' : '') + '>MM/DD/YYYY</option><option value="DMY"' + (o.dateFormat === 'DMY' ? ' selected' : '') + '>DD/MM/YYYY</option></select></label>';
     } else if (f === 'csv') {
