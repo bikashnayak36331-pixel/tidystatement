@@ -165,7 +165,7 @@
   var state = {
     files: [], seq: 0, showAll: false, removed: 0,
     view: { tidy: !!saved.tidy, sort: !!saved.sort, dedupe: saved.dedupe !== false, link: saved.link !== false },
-    transfers: null,
+    transfers: null, manual: [], blocked: {}, linkFrom: null, uid: 0,
     format: FORMATS.some(function (f) { return f.id === preset; }) ? preset : 'xlsx',
     opts: { acctType: saved.acctType || 'CHECKING', currency: root.getAttribute('data-currency') || saved.currency || 'USD', acctId: '', intuBid: saved.intuBid || '3000', dateFormat: saved.dateFormat || (defOrder === 'DMY' ? 'DMY' : 'MDY'), csvDate: saved.csvDate || 'ISO' }
   };
@@ -336,7 +336,7 @@
     f.txns = res.txns; f.warnings = res.warnings || []; f.recon = res.recon || null; f.verify = res.verify || null; f.usedOrder = res.dateOrder;
     f.proof = res.proof || null;
     if (!f.account) f.account = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
-    f.txns.forEach(function (t, i) { t._f = f.id; t._i = i; t.account = f.account; });
+    f.txns.forEach(function (t, i) { t._f = f.id; t._i = i; t._u = 'u' + (++state.uid); t.account = f.account; });
     if (!f.txns.length && !f.warnings.length) f.warnings.push('No transactions were found in this file.');
   }
   function allTxns() {
@@ -345,7 +345,7 @@
     if (state.view.dedupe && state.files.length > 1) { var d = TS.removeDuplicates(out); out = d.txns; state.removed = d.removed; }
     if (state.view.sort) out = TS.sortByDate(out);
     state.transfers = null;
-    if (multi() && state.view.link) state.transfers = TS.matchTransfers(out); else out.forEach(function (t) { t.transfer = null; });
+    if (multi() && state.view.link) state.transfers = TS.matchTransfers(out, 3, { manual: state.manual, blocked: state.blocked }); else out.forEach(function (t) { t.transfer = null; t.transferWith = null; });
     return out;
   }
   function shown(t) { var r = TS.applyRules(t.description, rules); if (r && r.name) return r.name; return state.view.tidy ? TS.tidyDescription(t.description) : t.description; }
@@ -423,10 +423,20 @@
     });
     var h = '<ul class="filelist">' + state.files.map(fileHtml).join('') + '</ul>';
     if (warnings.length) h += '<div class="notice" role="status"><ul><li>' + warnings.join('</li><li>') + '</li></ul></div>';
+    if (tx.length && state.transfers && state.transfers.pairs) {
+      var real = tx.filter(function (t) { return !t.transfer; }); sum = TS.summarize(real); sum.count = tx.length; var allS = TS.summarize(tx); sum.from = allS.from; sum.to = allS.to; sum.excl = true;
+    }
     if (tx.length) {
-      h += '<div class="stats"><div class="stat"><div class="k">Transactions</div><div class="v">' + sum.count + '</div></div><div class="stat"><div class="k">Period</div><div class="v" style="font-size:.98rem">' + sum.from + ' → ' + sum.to + '</div></div><div class="stat"><div class="k">Money in</div><div class="v" style="color:var(--pos)">' + money(sum.moneyIn) + '</div></div><div class="stat"><div class="k">Money out</div><div class="v" style="color:var(--neg)">' + money(sum.moneyOut) + '</div></div></div>';
+      h += '<div class="stats"><div class="stat"><div class="k">Transactions</div><div class="v">' + sum.count + '</div></div><div class="stat"><div class="k">Period</div><div class="v" style="font-size:.98rem">' + sum.from + ' → ' + sum.to + '</div></div><div class="stat"><div class="k">Money in' + (sum.excl ? ' (excl. transfers)' : '') + '</div><div class="v" style="color:var(--pos)">' + money(sum.moneyIn) + '</div></div><div class="stat"><div class="k">Money out' + (sum.excl ? ' (excl. transfers)' : '') + '</div><div class="v" style="color:var(--neg)">' + money(sum.moneyOut) + '</div></div></div>';
     }
     if (state.transfers && state.transfers.pairs) h += '<div class="notice ok" role="status"><strong>' + state.transfers.pairs + ' transfer' + (state.transfers.pairs === 1 ? '' : 's') + ' between your accounts linked</strong> (' + money(state.transfers.total) + ' in total). They are categorised as transfers, so they are not counted as income or spending.</div>';
+    if (multi()) {
+      var accts = TS.accountSummary(tx), T = { inn: 0, out: 0, tIn: 0, tOut: 0, closing: 0, has: true };
+      h += '<details class="adjust" open data-combined><summary>All accounts together</summary><div class="scroll"><table class="cmp acct"><thead><tr><th>Account</th><th class="num">Rows</th><th class="num">Money in</th><th class="num">Money out</th><th class="num">Net</th><th class="num">Transfers in</th><th class="num">Transfers out</th><th class="num">Closing balance</th></tr></thead><tbody>' +
+        accts.map(function (a) { T.inn += a.inn; T.out += a.out; T.tIn += a.tIn; T.tOut += a.tOut; if (a.closing == null) T.has = false; else T.closing += a.closing; return '<tr><td>' + esc(a.account) + '</td><td class="num">' + a.n + '</td><td class="num">' + money(a.inn) + '</td><td class="num">' + money(a.out) + '</td><td class="num">' + money(a.net) + '</td><td class="num">' + money(a.tIn) + '</td><td class="num">' + money(a.tOut) + '</td><td class="num">' + (a.closing == null ? '—' : money(a.closing)) + '</td></tr>'; }).join('') +
+        '<tr class="total"><td>All accounts</td><td class="num">' + tx.length + '</td><td class="num">' + money(T.inn) + '</td><td class="num">' + money(T.out) + '</td><td class="num">' + money(T.inn - T.out) + '</td><td class="num">' + money(T.tIn) + '</td><td class="num">' + money(T.tOut) + '</td><td class="num">' + (T.has ? money(T.closing) : '—') + '</td></tr></tbody></table></div><p class="hint" style="margin:0 0 12px">Money in and money out leave out transfers between your own accounts. ' + (Math.abs(T.tIn - T.tOut) > 0.005 ? 'Transfers in and out differ because some links were made by hand between unequal amounts (for example a fee was taken).' : 'Transfers in and out are equal, as they should be.') + ' Use the ⇄ button on a row to link or unlink a transfer yourself.</p></details>';
+    }
+    if (state.linkFrom) h += '<div class="notice" role="status">Now click ⇄ on the matching transaction in another account. <button class="linkbtn" type="button" data-linkcancel>Cancel</button></div>';
     h += state.files.map(adjustHtml).join('') + rulesHtml();
     if (tx.length) {
       var hasBal = tx.some(function (t) { return t.balance != null; }), limit = state.showAll ? tx.length : Math.min(tx.length, 150);
@@ -434,7 +444,7 @@
       h += '<div class="tablewrap"><table class="tx"><thead><tr><th class="st"></th><th>Date</th><th>Description</th>' + (multi() ? '<th class="bal">Account</th>' : '') + '<th class="bal">Category</th><th class="num">Amount</th>' + (hasBal ? '<th class="num bal">Balance</th>' : '') + '<th></th></tr></thead><tbody>';
       for (var i = 0; i < limit; i++) {
         var t = tx[i];
-        h += '<tr' + (t.check === 'review' ? ' class="rev"' : '') + '><td class="st">' + (t.check === 'ok' ? '<span class="ok" title="Agrees with the running balance">✓</span>' : t.check === 'fixed' ? '<span class="ok" title="A misread digit was corrected using the running balance">✓</span>' : t.check === 'review' ? '<span class="chk" title="Could not be confirmed. Compare this row with your statement.">check</span>' : t.check === 'edited' ? '<span class="muted" title="Edited by you">edited</span>' : '') + '</td><td class="date">' + t.date + '</td><td>' + esc(shown(t)) + (t.memo ? ' <span class="muted">· ' + esc(t.memo) + '</span>' : '') + '</td>' + (multi() ? '<td class="bal muted">' + esc(t.account || '') + (t.transfer ? ' ⇄ ' + esc(t.transfer) : '') + '</td>' : '') + '<td class="bal muted">' + esc(catOf(t)) + '</td><td class="num ' + (t.amount < 0 ? 'neg' : 'pos') + '">' + money(t.amount) + '</td>' + (hasBal ? '<td class="num bal">' + (t.balance == null ? '' : money(t.balance)) + '</td>' : '') + '<td class="act"><button class="mini" type="button" title="Make a payee rule from this row" aria-label="Make a rule" data-rowrule="' + t._f + ':' + t._i + '">＋</button> <button class="mini" type="button" title="Edit this amount" aria-label="Edit amount" data-rowedit="' + t._f + ':' + t._i + '">✎</button> <button class="mini" type="button" title="Flip the sign of this row" aria-label="Flip sign" data-rowflip=""' + t._f + ':' + t._i + '">±</button> <button class="mini" type="button" title="Remove this row" aria-label="Remove row" data-rowdel="' + t._f + ':' + t._i + '">×</button></td></tr>';
+        h += '<tr' + (t.check === 'review' ? ' class="rev"' : '') + '><td class="st">' + (t.check === 'ok' ? '<span class="ok" title="Agrees with the running balance">✓</span>' : t.check === 'fixed' ? '<span class="ok" title="A misread digit was corrected using the running balance">✓</span>' : t.check === 'review' ? '<span class="chk" title="Could not be confirmed. Compare this row with your statement.">check</span>' : t.check === 'edited' ? '<span class="muted" title="Edited by you">edited</span>' : '') + '</td><td class="date">' + t.date + '</td><td>' + esc(shown(t)) + (t.memo ? ' <span class="muted">· ' + esc(t.memo) + '</span>' : '') + '</td>' + (multi() ? '<td class="bal muted">' + esc(t.account || '') + (t.transfer ? ' ⇄ ' + esc(t.transfer) : '') + '</td>' : '') + '<td class="bal muted">' + esc(catOf(t)) + '</td><td class="num ' + (t.amount < 0 ? 'neg' : 'pos') + '">' + money(t.amount) + '</td>' + (hasBal ? '<td class="num bal">' + (t.balance == null ? '' : money(t.balance)) + '</td>' : '') + '<td class="act">' + (multi() ? '<button class="mini' + (t.transfer ? ' on' : '') + (state.linkFrom === t._u ? ' pick' : '') + '" type="button" title="' + (t.transfer ? 'Unlink this transfer' : state.linkFrom ? 'Link to the chosen transaction' : 'Link this to a transaction in another account') + '" aria-label="Link or unlink transfer" data-link="' + t._u + '">⇄</button> ' : '') + '<button class="mini" type="button" title="Make a payee rule from this row" aria-label="Make a rule" data-rowrule="' + t._f + ':' + t._i + '">＋</button> <button class="mini" type="button" title="Edit this amount" aria-label="Edit amount" data-rowedit="' + t._f + ':' + t._i + '">✎</button> <button class="mini" type="button" title="Flip the sign of this row" aria-label="Flip sign" data-rowflip=""' + t._f + ':' + t._i + '">±</button> <button class="mini" type="button" title="Remove this row" aria-label="Remove row" data-rowdel="' + t._f + ':' + t._i + '">×</button></td></tr>';
       }
       h += '</tbody></table>' + (limit < tx.length ? '<div class="more"><button class="linkbtn" type="button" data-showall>Show all ' + tx.length + ' rows</button></div>' : '') + '</div>';
       var locked = !pro && tx.length > FREE_ROWS;
@@ -452,7 +462,7 @@
     var tx = allTxns(), pro = isPro();
     if (!tx.length) return;
     var many = multi();
-    var rows = (pro ? tx : tx.slice(0, FREE_ROWS)).map(function (t) { return { date: t.date, description: shown(t), memo: t.memo, amount: t.amount, balance: t.balance, ref: t.ref, category: catOf(t), account: many ? t.account : '' }; });
+    var rows = (pro ? tx : tx.slice(0, FREE_ROWS)).map(function (t) { return { date: t.date, description: shown(t), memo: t.memo, amount: t.amount, balance: t.balance, ref: t.ref, category: catOf(t), account: many ? t.account : '', transfer: t.transfer || null }; });
     var fmt = FORMATS.filter(function (f) { return f.id === state.format; })[0], o = state.opts, data;
     if (fmt.id === 'xlsx') data = TS.toXLSX(rows, window.fflate, { summary: pro });
     else if (fmt.id === 'csv') data = '\uFEFF' + TS.toCSV(rows, 'generic', { dateFormat: o.csvDate });
@@ -485,6 +495,24 @@
     if ((el = t.closest('[data-format]'))) { state.format = el.getAttribute('data-format'); render(); return; }
     if (t.closest('[data-download]')) { download(); return; }
     if (t.closest('[data-showall]')) { state.showAll = true; render(); return; }
+    if (t.closest('[data-linkcancel]')) { state.linkFrom = null; render(); return; }
+    if ((el = t.closest('[data-link]'))) {
+      var uid = el.getAttribute('data-link'), find = function (u) { var hit = null; state.files.forEach(function (ff) { ff.txns.forEach(function (x) { if (x._u === u) hit = x; }); }); return hit; };
+      var row1 = find(uid), pk = function (a, b) { return a < b ? a + '|' + b : b + '|' + a; };
+      if (!row1) return;
+      if (row1.transfer) {
+        var other = row1.transferWith;
+        state.manual = state.manual.filter(function (m) { return m.indexOf(uid) < 0; });
+        if (other) state.blocked[pk(uid, other)] = 1;
+        state.linkFrom = null; ping('ev', 'transfer_unlink'); render(); return;
+      }
+      if (!state.linkFrom) { state.linkFrom = uid; render(); return; }
+      if (state.linkFrom === uid) { state.linkFrom = null; render(); return; }
+      var row0 = find(state.linkFrom);
+      if (!row0 || row0.account === row1.account) { window.alert('Choose a transaction from a different account.'); return; }
+      if (row0.transfer) { window.alert('The first transaction is already linked. Unlink it first.'); state.linkFrom = null; render(); return; }
+      state.manual.push([state.linkFrom, uid]); delete state.blocked[pk(state.linkFrom, uid)]; state.linkFrom = null; ping('ev', 'transfer_link'); render(); return;
+    }
     if ((el = t.closest('[data-acct]'))) { var fa = fileById(el.getAttribute('data-acct')), nm = window.prompt('Name for this account (for example “Business checking”):', fa.account || ''); if (nm != null && nm.trim()) { fa.account = nm.trim().slice(0, 40); fa.txns.forEach(function (x) { x.account = fa.account; }); render(); } return; }
     if ((el = t.closest('[data-tplrm]'))) { tpl.cols.splice(+el.getAttribute('data-tplrm'), 1); if (!tpl.cols.length) tpl.cols = ['date']; saveTpl(); render(); return; }
     if (t.closest('[data-ruleadd]')) {

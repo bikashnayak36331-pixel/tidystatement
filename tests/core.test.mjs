@@ -137,6 +137,13 @@ eq('rules miss', TS.applyRules('COFFEE', [{ match: 'amzn', name: 'Amazon' }]), n
 const tf = [{ date: '2026-01-05', amount: -500, description: 'TO SAVINGS', account: 'Checking' }, { date: '2026-01-06', amount: 500, description: 'FROM CHECKING', account: 'Savings' }, { date: '2026-01-06', amount: 500, description: 'SALARY', account: 'Checking' }, { date: '2026-02-20', amount: 500, description: 'LATE', account: 'Savings' }];
 const tm = TS.matchTransfers(tf);
 eq('transfers', [tm.pairs, tm.total, tf.map(t => t.transfer)], [1, 500, ['Savings', 'Checking', null, null]]);
+const tf2 = [{ _u: 'a', date: '2026-01-05', amount: -500, description: 'OUT', account: 'Checking', balance: 100 }, { _u: 'b', date: '2026-01-06', amount: 500, description: 'IN', account: 'Savings', balance: 900 }, { _u: 'c', date: '2026-01-20', amount: 480, description: 'IN LESS FEE', account: 'Savings', balance: 1380 }, { _u: 'd', date: '2026-01-19', amount: -500, description: 'OUT 2', account: 'Checking', balance: -400 }, { _u: 'e', date: '2026-01-21', amount: 2000, description: 'SALARY', account: 'Checking', balance: 1600 }];
+eq('transfer blocked', [TS.matchTransfers(tf2, 3, { blocked: { 'a|b': 1 } }).pairs, tf2[0].transfer], [0, null]);
+const tmm = TS.matchTransfers(tf2, 3, { manual: [['d', 'c']] });
+eq('transfer manual + auto', [tmm.pairs, tmm.manual, tf2.map(t => t.transferHow)], [2, 1, ['auto', 'auto', 'manual', 'manual', null]]);
+eq('account summary', TS.accountSummary(tf2), [{ account: 'Checking', n: 3, inn: 2000, out: 0, tIn: 0, tOut: 1000, net: 2000, closing: 1600 }, { account: 'Savings', n: 2, inn: 0, out: 0, tIn: 980, tOut: 0, net: 0, closing: 1380 }]);
+const xa = fflate.strFromU8(fflate.unzipSync(TS.toXLSX(tf2.map(t => ({ ...t, memo: '', ref: '', category: t.transfer ? 'Transfer between own accounts' : 'Income' })), fflate, { summary: true }))['xl/worksheets/sheet2.xml']);
+ok('xlsx by account', xa.includes('By account') && xa.includes('All accounts (transfers excluded)') && xa.includes('<v>2980</v>'), xa.slice(-600));
 eq('custom csv', TS.toCustomCSV(sample.slice(0, 1), { cols: ['date', 'out', 'inn', 'description', 'type'], dateFormat: 'DMONY', delimiter: ';', decimal: ',' }).split('\r\n').slice(0, 2), ['Date;Money out;Money in;Description;Type', '05-Jan-2026;4,75;;COFFEE & TEA <HOUSE> with a very long merchant name that goes on;Debit']);
 eq('custom reversed, no header', TS.toCustomCSV(sample.slice(0, 1), { cols: ['amount'], sign: 'reversed', header: false }), '4.75\r\n');
 ok('account column', TS.toCSV([{ ...sample[0], account: 'Main' }]).split('\r\n')[0].endsWith('Account'));

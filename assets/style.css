@@ -253,3 +253,8 @@ table.cmp th { font-family: var(--mono); font-size: .74rem; letter-spacing: .06e
 .custom select[data-tpladd] { font: inherit; padding: 6px 10px; border: 1px dashed #9fb3ab; border-radius: 8px; background: #fff; }
 .rulelist { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; font-size: .92rem; }
 .rulelist li { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+table.tx .mini.on { background: var(--brand-l); border-color: #9fd3c3; color: var(--brand-d); }
+table.tx .mini.pick { background: var(--ink); color: #fff; border-color: var(--ink); }
+table.cmp.acct td.num, table.cmp.acct th.num { text-align: right; font-family: var(--mono); font-size: .86rem; white-space: nowrap; }
+table.cmp.acct tr.total td { font-weight: 700; border-top: 2px solid var(--ink); background: #fafbf8; }

@@ -861,21 +861,43 @@
 
   /* ---------- transfers between the user's own accounts ---------- */
   // Pairs a payment out of one account with the same amount into another within a few days.
-  function matchTransfers(txns, maxDays) {
-    maxDays = maxDays == null ? 3 : maxDays;
+  function matchTransfers(txns, maxDays, opts) {
+    maxDays = maxDays == null ? 3 : maxDays; opts = opts || {};
     function day(d) { var p = d.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000; }
-    var outs = [], ins = [], pairs = 0, total = 0;
-    txns.forEach(function (t) { t.transfer = null; if (t.amount < 0) outs.push(t); else if (t.amount > 0) ins.push(t); });
+    function key(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+    function link(a, b, how) { a.transfer = b.account; b.transfer = a.account; a.transferWith = b._u; b.transferWith = a._u; a.transferHow = b.transferHow = how; }
+    var outs = [], ins = [], byU = {}, pairs = 0, manual = 0, total = 0, blocked = opts.blocked || {};
+    txns.forEach(function (t) { t.transfer = null; t.transferWith = null; t.transferHow = null; if (t._u != null) byU[t._u] = t; });
+    // links the user made by hand come first and are never undone by the matcher
+    (opts.manual || []).forEach(function (m) {
+      var a = byU[m[0]], b = byU[m[1]];
+      if (a && b && !a.transfer && !b.transfer) { link(a, b, 'manual'); pairs++; manual++; total = round2(total + Math.max(Math.abs(a.amount), Math.abs(b.amount))); }
+    });
+    txns.forEach(function (t) { if (t.transfer) return; if (t.amount < 0) outs.push(t); else if (t.amount > 0) ins.push(t); });
     outs.forEach(function (o) {
       var best = null, bestGap = 1e9;
       ins.forEach(function (c) {
         if (c.transfer || c.account === o.account || Math.abs(c.amount + o.amount) > 0.005) return;
+        if (o._u != null && c._u != null && blocked[key(o._u, c._u)]) return;
         var gap = Math.abs(day(c.date) - day(o.date));
         if (gap <= maxDays && gap < bestGap) { best = c; bestGap = gap; }
       });
-      if (best) { o.transfer = best.account; best.transfer = o.account; pairs++; total = round2(total + best.amount); }
+      if (best) { link(o, best, 'auto'); pairs++; total = round2(total + best.amount); }
     });
-    return { pairs: pairs, total: total };
+    return { pairs: pairs, manual: manual, total: total };
+  }
+  // Per-account totals with transfers between the user's own accounts kept apart from real income and spending.
+  function accountSummary(txns) {
+    var order = [], map = {};
+    txns.forEach(function (t) {
+      var k = t.account || 'Account';
+      if (!map[k]) { map[k] = { account: k, n: 0, inn: 0, out: 0, tIn: 0, tOut: 0, closing: null, lastDate: '' }; order.push(k); }
+      var a = map[k]; a.n++;
+      if (t.transfer) { if (t.amount >= 0) a.tIn += t.amount; else a.tOut -= t.amount; }
+      else if (t.amount >= 0) a.inn += t.amount; else a.out -= t.amount;
+      if (t.balance != null && t.date >= a.lastDate) { a.closing = t.balance; a.lastDate = t.date; }
+    });
+    return order.map(function (k) { var a = map[k]; return { account: a.account, n: a.n, inn: round2(a.inn), out: round2(a.out), tIn: round2(a.tIn), tOut: round2(a.tOut), net: round2(a.inn - a.out), closing: a.closing }; });
   }
 
   /* ---------- custom export ---------- */
@@ -1103,6 +1125,15 @@
       st.months.forEach(function (m) { srow(m); });
       srow([]); srow(['By category', 'Transactions', 'Money in', 'Money out', 'Net'], true);
       st.categories.forEach(function (c) { srow(c); });
+      if (hasAcct) {
+        var accts = accountSummary(txns), tot = { n: 0, inn: 0, out: 0, tIn: 0, tOut: 0, closing: 0, hasClose: true };
+        srow([]); srow(['By account', 'Transactions', 'Money in', 'Money out', 'Net', 'Transfers in', 'Transfers out', 'Closing balance'], true);
+        accts.forEach(function (a) {
+          srow([a.account, a.n, a.inn, a.out, a.net, a.tIn, a.tOut, a.closing == null ? '' : a.closing]);
+          tot.n += a.n; tot.inn += a.inn; tot.out += a.out; tot.tIn += a.tIn; tot.tOut += a.tOut; if (a.closing == null) tot.hasClose = false; else tot.closing += a.closing;
+        });
+        srow(['All accounts (transfers excluded)', tot.n, round2(tot.inn), round2(tot.out), round2(tot.inn - tot.out), round2(tot.tIn), round2(tot.tOut), tot.hasClose ? round2(tot.closing) : ''], true);
+      }
     }
     var cols = '<cols>' + widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>';
     var X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -1114,7 +1145,7 @@
       'xl/styles.xml': X + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>',
       'xl/worksheets/sheet1.xml': X + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' + cols + '<sheetData>' + rowsXml + '</sheetData></worksheet>'
     };
-    if (sumXml) files['xl/worksheets/sheet2.xml'] = X + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="5" width="15" customWidth="1"/></cols><sheetData>' + sumXml + '</sheetData></worksheet>';
+    if (sumXml) files['xl/worksheets/sheet2.xml'] = X + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="34" customWidth="1"/><col min="2" max="8" width="16" customWidth="1"/></cols><sheetData>' + sumXml + '</sheetData></worksheet>';
     var zipIn = {};
     Object.keys(files).forEach(function (k) { zipIn[k] = fflate.strToU8(files[k]); });
     return fflate.zipSync(zipIn, { level: 6 });
@@ -1132,7 +1163,7 @@
     parseOFX: parseOFX, parseQIF: parseQIF, parseXLSX: parseXLSX,
     linesFromItems: linesFromItems, extractFromPdfItems: extractFromPdfItems, reconcile: reconcile,
     toCSV: toCSV, toOFX: toOFX, toQIF: toQIF, toXLSX: toXLSX, summarize: summarize, fmtDate: fmtDate,
-    statementProof: statementProof, applyRules: applyRules, matchTransfers: matchTransfers, toCustomCSV: toCustomCSV, CUSTOM_COLS: CUSTOM_COLS,
+    statementProof: statementProof, applyRules: applyRules, matchTransfers: matchTransfers, accountSummary: accountSummary, toCustomCSV: toCustomCSV, CUSTOM_COLS: CUSTOM_COLS,
     verifyRows: verifyRows, fixOcrToken: fixOcrToken, itemsFromOcrWords: itemsFromOcrWords, skewFromLines: skewFromLines, skewFromWords: skewFromWords,
     categorize: categorize, tidyDescription: tidyDescription, sortByDate: sortByDate, removeDuplicates: removeDuplicates, summaryTables: summaryTables
   };

@@ -127,7 +127,7 @@ ${steps(['<strong>Drop your statement.</strong> A PDF from online banking, a sca
 <h2>More than a converter</h2>
 <ul class="cards">
 <li class="card"><h3>Proof for the whole statement</h3><p>Opening balance plus money in, minus money out, must equal the closing balance. You see that sum for every file, and a warning if it does not add up.</p></li>
-<li class="card"><h3>Several accounts at once</h3><p>Drop statements from all your accounts together and name each one. Transfers between your own accounts are linked, so they are not counted as income or spending.</p></li>
+<li class="card"><h3>Several accounts at once</h3><p>Drop statements from all your accounts together and name each one. Transfers between your own accounts are linked, and you can link or unlink any pair yourself. A combined table shows real income, spending and closing balance for each account and for all of them together.</p></li>
 <li class="card"><h3>Payee rules that remember</h3><p>“Contains AMZN → Amazon, Office supplies.” Set a rule once and it is applied to every statement you convert on this device.</p></li>
 <li class="card"><h3>Your own export layout</h3><p>Pick the columns, their order, the date format, separator and sign convention. The layout is saved for next time.</p></li>
 </ul>
