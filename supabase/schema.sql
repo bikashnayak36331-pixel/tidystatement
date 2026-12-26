@@ -17,6 +17,12 @@ create table if not exists orders (
   revoked boolean not null default false
 );
 create index if not exists orders_token_idx on orders (token);
+-- Polar orders: txn_id holds the Polar order ID.
+alter table orders add column if not exists provider text not null default 'paypal';
+alter table orders add column if not exists checkout_id text;
+alter table orders add column if not exists invoice text;
+alter table orders add column if not exists receipt text;
+create index if not exists orders_checkout_idx on orders (checkout_id);
 
 create table if not exists intents (
   token text primary key,

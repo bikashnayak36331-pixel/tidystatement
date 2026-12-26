@@ -6,6 +6,7 @@
   var BASE = script.src.replace(/assets\/app\.js.*$/, '');
   var API = 'https://pkcluieclazvrswfezau.supabase.co/functions/v1/api';
   var FREE_ROWS = 20, PRICE = '$19';
+  var POLAR = document.documentElement.getAttribute('data-pay') === 'polar';
   var TS = window.TS;
 
   var FORMATS = [
@@ -72,10 +73,10 @@
       ? '<h2>Pro is active on this browser</h2><p>Thank you. Your licence key:</p><div class="keybox">' + esc(store('ts_key')) + '</div><p class="muted" style="margin-top:12px">Keep this key. Enter it on any other browser to unlock Pro there too.</p><button class="btn ghost" data-close>Close</button>'
       : '<h2>Unlock every transaction</h2><p class="muted">' + esc(reason || 'The free version exports the first ' + FREE_ROWS + ' transactions of each conversion.') + '</p>' +
         '<ul><li><strong>Unlimited transactions</strong> and files</li><li>Every format: Excel, CSV, QBO, QFX, OFX, QIF, Xero, YNAB</li><li>Excel <strong>Summary sheet</strong>: totals by month and by category</li><li><strong>' + PRICE + ' once.</strong> No subscription, no account</li><li>Still 100% private: nothing is uploaded</li></ul>' +
-        '<button class="btn big" style="width:100%" data-buy>Unlock Pro for ' + PRICE + ' — pay with PayPal or card</button>' +
-        '<p class="muted center" style="font-size:.86rem;margin:10px 0 0">One-time payment handled by PayPal. Your key appears right after payment.</p>' +
+        '<button class="btn big" style="width:100%" data-buy>Unlock Pro for ' + PRICE + (POLAR ? ' — pay by card' : ' — pay with PayPal or card') + '</button>' +
+        '<p class="muted center" style="font-size:.86rem;margin:10px 0 0">' + (POLAR ? 'One-time payment through Polar, our payment provider. Sales tax or VAT is added where your country requires it.' : 'One-time payment handled by PayPal.') + ' Your key appears right after payment.</p>' +
         '<div class="sep"></div><label class="f" for="ts-key">Already have a licence key?</label><div class="rowf"><input class="field" id="ts-key" placeholder="TS-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false"><button class="btn ghost" data-activate>Activate</button></div><p class="msg" id="ts-key-msg" role="status"></p>' +
-        '<details><summary class="muted" style="cursor:pointer;font-size:.9rem">Lost your key?</summary><p class="muted" style="font-size:.9rem;margin:8px 0">Enter the PayPal email you paid with and the PayPal transaction ID from your receipt.</p><div class="rowf" style="flex-wrap:wrap"><input class="field" id="ts-rec-email" type="email" placeholder="PayPal email"><input class="field" id="ts-rec-txn" placeholder="Transaction ID"><button class="btn ghost" data-recover>Find key</button></div><p class="msg" id="ts-rec-msg" role="status"></p></details>') + '</div>';
+        '<details><summary class="muted" style="cursor:pointer;font-size:.9rem">Lost your key?</summary><p class="muted" style="font-size:.9rem;margin:8px 0">' + (POLAR ? 'Enter the email you paid with and the order or invoice number from your receipt. (Paid by PayPal earlier? Use your PayPal email and transaction ID.)' : 'Enter the PayPal email you paid with and the PayPal transaction ID from your receipt.') + '</p><div class="rowf" style="flex-wrap:wrap"><input class="field" id="ts-rec-email" type="email" placeholder="Email you paid with"><input class="field" id="ts-rec-txn" placeholder="' + (POLAR ? 'Order or invoice number' : 'Transaction ID') + '"><button class="btn ghost" data-recover>Find key</button></div><p class="msg" id="ts-rec-msg" role="status"></p></details>') + '</div>';
     if (!modal.open) modal.showModal();
     ping('ev', 'unlock_open');
   }
@@ -116,19 +117,19 @@
   /* ---------- thank-you page ---------- */
   var thanks = $('#ts-thanks');
   if (thanks) {
-    var token = new URLSearchParams(location.search).get('t') || store('ts_token') || '';
-    var tries = 0;
+    var qs = new URLSearchParams(location.search), token = qs.get('t') || store('ts_token') || '', checkoutId = qs.get('c') || qs.get('checkout_id') || '';
+    var tries = 0, payName = POLAR ? 'The payment provider' : 'PayPal';
     var poll = function () {
       tries++;
-      fetch(API + '/status?t=' + encodeURIComponent(token)).then(function (r) { return r.json(); }).then(function (j) {
+      fetch(API + '/status?t=' + encodeURIComponent(token) + (checkoutId ? '&c=' + encodeURIComponent(checkoutId) : '')).then(function (r) { return r.json(); }).then(function (j) {
         if (j.paid) {
           store('ts_key', j.key); store('ts_key_checked', String(Date.now())); ping('ev', 'purchase_confirmed'); refreshProUI();
           thanks.innerHTML = '<h1>Thank you — Pro is unlocked</h1><p class="lead">This browser is ready. Save your licence key so you can unlock other browsers too:</p><div class="keybox">' + esc(j.key) + '</div><p style="margin-top:22px"><a class="btn big" href="' + BASE + '">Start converting</a></p>';
         } else if (tries < 60) setTimeout(poll, 3000);
-        else thanks.innerHTML = '<h1>Payment is taking longer than usual to confirm</h1><p class="lead">PayPal has not confirmed the payment yet. This can take a few minutes. Keep this page open or come back to it later — your key will appear here.</p><p>If you have a PayPal receipt, you can also fetch your key yourself: open <a href="' + BASE + 'pricing/">Pricing</a>, choose “Unlock Pro”, then “Lost your key?”. Still stuck? <a href="' + BASE + 'contact/">Contact us</a> and we will sort it out.</p><p><button class="btn" onclick="location.reload()">Check again</button></p>';
+        else thanks.innerHTML = '<h1>Payment is taking longer than usual to confirm</h1><p class="lead">' + payName + ' has not confirmed the payment yet. This can take a few minutes. Keep this page open or come back to it later — your key will appear here.</p><p>If you have a receipt, you can also fetch your key yourself: open <a href="' + BASE + 'pricing/">Pricing</a>, choose “Unlock Pro”, then “Lost your key?”. Still stuck? <a href="' + BASE + 'contact/">Contact us</a> and we will sort it out.</p><p><button class="btn" onclick="location.reload()">Check again</button></p>';
       }).catch(function () { if (tries < 60) setTimeout(poll, 4000); });
     };
-    if (token) poll(); else thanks.innerHTML = '<h1>Thanks for visiting</h1><p class="lead">No payment reference was found on this page. If you just paid, use “Lost your key?” in the unlock window with your PayPal email and transaction ID.</p><p><a class="btn" href="' + BASE + '">Back to the converter</a></p>';
+    if (token || checkoutId) poll(); else thanks.innerHTML = '<h1>Thanks for visiting</h1><p class="lead">No payment reference was found on this page. If you just paid, use “Lost your key?” in the unlock window with the email you paid with and the ' + (POLAR ? 'order number' : 'transaction ID') + ' from your receipt.</p><p><a class="btn" href="' + BASE + '">Back to the converter</a></p>';
   }
 
   /* ---------- contact form ---------- */

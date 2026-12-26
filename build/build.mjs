@@ -9,6 +9,8 @@ const CFG = JSON.parse(fs.readFileSync(new URL('./site.json', import.meta.url), 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = CFG.site;
 const BASE = CFG.base;
+// Who takes payments: 'polar' once the Polar organisation is approved, 'paypal' until then.
+const POLAR = CFG.pay === 'polar';
 const V = process.env.TS_VERSION || String(Date.now()).slice(0, 10);
 const TODAY = new Date().toISOString().slice(0, 10);
 const INDEXNOW_KEY = '7c1f4e9ab2d84f0c9e3a5b6d8f102c47';
@@ -30,7 +32,7 @@ function layout({ rel, title, desc, body, jsonld = [], noindex = false, tool = f
   if (!noindex && rel !== '404.html') urls.push({ loc: canonical, priority });
   const ld = jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j)}</script>`).join('\n');
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-pay="${POLAR ? 'polar' : 'paypal'}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -319,11 +321,11 @@ function guides() {
 function staticPages() {
   const pfaq = [
     ['Is it really a one-time payment?', 'Yes. You pay $19 once and Pro stays unlocked. There is no renewal and no account.'],
-    ['How do I get Pro after paying?', 'Payment is taken by PayPal, by PayPal balance or card. You are returned to this site and your licence key is shown within a few seconds. The browser you paid in is unlocked automatically.'],
+    ['How do I get Pro after paying?', (POLAR ? 'Payment is taken by card through Polar, our payment provider, which also adds any sales tax or VAT your country requires.' : 'Payment is taken by PayPal, by PayPal balance or card.') + ' You are returned to this site and your licence key is shown within a few seconds. The browser you paid in is unlocked automatically.'],
     ['Can I use it on more than one computer?', 'Yes. Enter the same licence key in each browser you use. The key is for one person; if a whole team needs it, each person should have their own.'],
     ['What if it does not work with my statements?', 'Try it first: the free version shows every converted row before you pay, so you can see whether your statement converts properly. If you buy Pro and it does not do what this page says, write to us within 14 days through the contact page and we will refund you.'],
     ['Do you see my statements if I buy Pro?', 'No. Pro only removes the row limit. Statements are still converted on your device and never uploaded.'],
-    ['I lost my licence key.', 'Open “Unlock Pro”, choose “Lost your key?” and enter the PayPal email you paid with and the transaction ID from your PayPal receipt.']
+    ['I lost my licence key.', POLAR ? 'Open “Unlock Pro”, choose “Lost your key?” and enter the email you paid with and the order or invoice number from your receipt.' : 'Open “Unlock Pro”, choose “Lost your key?” and enter the PayPal email you paid with and the transaction ID from your PayPal receipt.']
   ];
   write('pricing/index.html', layout({
     rel: 'pricing/index.html', priority: '0.8', title: 'Pricing – $19 One-Time, No Subscription | TidyStatement',
@@ -360,7 +362,7 @@ function staticPages() {
 <li><strong>Anonymous counts.</strong> When a page loads, and when a conversion or download happens, the site adds one to a counter, for example “page /convert/pdf-to-excel/ viewed” or “a PDF was converted”. The count records the page address and the website that linked to us. It contains no identifier, no cookie and nothing from your statement.</li>
 <li><strong>Licence checks.</strong> If you enter a licence key, the key is sent to our licence service to confirm it is valid.</li>
 <li><strong>Contact form.</strong> If you write to us, we receive your email address and message so we can reply.</li></ul>
-<h2>Purchases</h2><p>Payments are handled by PayPal. We receive the confirmation PayPal sends to sellers: your PayPal email address, country, the amount and the transaction ID. We store these with your licence key so you can recover the key later and so we can process refunds. We never see your card details.</p>
+<h2>Purchases</h2><p>${POLAR ? 'Payments are handled by Polar (Polar Software Inc.), which sells the licence to you as merchant of record and processes your card through Stripe. We receive the order confirmation Polar sends to sellers: your email address, country, the amount and the order number. Purchases made before we moved to Polar were handled by PayPal, and for those we hold the same details from PayPal.' : 'Payments are handled by PayPal. We receive the confirmation PayPal sends to sellers: your PayPal email address, country, the amount and the transaction ID.'} We store these with your licence key so you can recover the key later and so we can process refunds. We never see your card details.</p>
 <h2>What is stored in your browser</h2><p>Your export preferences and, if you have one, your licence key are kept in your browser’s local storage. Clearing site data removes them.</p>
 <h2>Hosting</h2><p>The pages are served by GitHub Pages and the licence service runs on Supabase. Like any web host, they process your IP address to deliver the page. We do not receive or keep it.</p>
 <h2>Questions or deletion requests</h2><p>Use the <a href="${BASE}contact/">contact page</a>. We will delete purchase records on request where the law allows.</p>
@@ -372,7 +374,7 @@ function staticPages() {
     body: `<div class="wrap"><article class="prose"><section class="hero" style="padding-bottom:0">${crumbs([['Home', ''], ['Terms', 'terms/']])}<h1>Terms of use</h1></section>
 <h2>The service</h2><p>TidyStatement is a tool that converts bank statement files in your web browser. You may use the free version for personal or business purposes.</p>
 <h2>Pro licence</h2><p>A Pro licence is a one-time purchase that removes the row limit. It is licensed to one person and can be used on that person’s own browsers and devices. Please do not share or publish your key; keys that are shared publicly may be disabled.</p>
-<h2>Refunds</h2><p>The free version shows the full result before you pay, so please test your statements first. If Pro does not do what this site describes, contact us within 14 days of purchase and we will refund the payment through PayPal.</p>
+<h2>Refunds</h2><p>The free version shows the full result before you pay, so please test your statements first. If Pro does not do what this site describes, contact us within 14 days of purchase and we will refund the payment through ${POLAR ? 'the payment provider you paid with' : 'PayPal'}.</p>
 <h2>Check your results</h2><p>Statement layouts vary widely and automatic conversion can make mistakes. Always review the converted transactions against your statement before relying on them for accounting, tax or legal purposes. TidyStatement is provided “as is”, without warranty, and our liability is limited to the amount you paid for the licence, to the extent the law allows.</p>
 <h2>Not financial advice</h2><p>TidyStatement is a file conversion tool. It is not an accounting, tax or financial advice service.</p>
 <h2>Independence</h2><p>TidyStatement is not affiliated with any bank or with Intuit, Xero, Microsoft or any other company whose products are mentioned on this site. Product names are used only to describe compatibility.</p>

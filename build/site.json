@@ -1,5 +1,6 @@
 {
   "site": "https://tidystatement.app/",
   "base": "/",
-  "cname": "tidystatement.app"
+  "cname": "tidystatement.app",
+  "pay": "paypal"
 }
