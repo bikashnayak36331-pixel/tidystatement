@@ -2,7 +2,7 @@
 
 Private bank statement converter that runs in the browser: PDF, CSV and Excel statements to Excel, CSV, QBO, QFX, OFX, QIF, Xero, QuickBooks Online and YNAB. Statements are never uploaded.
 
-Live site: https://bikashnayak36331-pixel.github.io/tidystatement/
+Live site: https://tidystatement.app/
 
 ## Layout
 
