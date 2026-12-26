@@ -231,18 +231,19 @@
     });
     return best;
   }
-  function readSpreadsheet(buf) {
+  function readSpreadsheet(buf, f) {
+    f = f || {};
     var u8 = new Uint8Array(buf);
     var isZip = u8[0] === 0x50 && u8[1] === 0x4b, isOle = u8[0] === 0xd0 && u8[1] === 0xcf && u8[2] === 0x11 && u8[3] === 0xe0;
     if (isZip) {
-      try { var rows = TS.parseXLSX(u8, window.fflate); if (rows.length) return Promise.resolve(rows); } catch (e) {}
-      return sheetWorker(buf.slice(0));
+      try { var rows = TS.parseXLSX(u8, window.fflate); if (rows.length) { f.source = 'xlsx'; return Promise.resolve(rows); } } catch (e) {}
+      f.source = 'xlsx (fallback reader)'; return sheetWorker(buf.slice(0));
     }
-    if (isOle) return sheetWorker(buf.slice(0));
+    if (isOle) { f.source = 'old binary workbook'; return sheetWorker(buf.slice(0)); }
     var text = decodeText(buf), head = text.slice(0, 4000).replace(/^\uFEFF/, '');
-    if (/urn:schemas-microsoft-com:office:spreadsheet|<\?mso-application/i.test(head)) return sheetWorker(buf.slice(0));
-    if (/^\s*<|<table|<html/i.test(head)) { var hr = htmlTableRows(text); if (hr.length) return Promise.resolve(hr); }
-    return Promise.resolve(TS.parseCSV(text));
+    if (/urn:schemas-microsoft-com:office:spreadsheet|<\?mso-application/i.test(head)) { f.source = 'XML spreadsheet'; return sheetWorker(buf.slice(0)); }
+    if (/^\s*<|<table|<html/i.test(head)) { var hr = htmlTableRows(text); if (hr.length) { f.source = 'HTML table'; return Promise.resolve(hr); } }
+    f.source = 'delimited text'; return Promise.resolve(TS.parseCSV(text));
   }
 
   /* ---------- OCR for scanned statements (runs on this device) ---------- */
@@ -337,7 +338,7 @@
       });
     } else if (/^(xlsx|xlsm|xls|xlsb|xml)$/.test(ext)) {
       f.kind = 'table';
-      job = readAs(file, 'buf').then(function (buf) { return readSpreadsheet(buf); }).then(function (rows) {
+      job = readAs(file, 'buf').then(function (buf) { return readSpreadsheet(buf, f); }).then(function (rows) {
         if (!rows || !rows.length) throw new Error('No rows were found in this spreadsheet.');
         f.rows = rows;
       });
@@ -365,7 +366,7 @@
       if (f.flip) res.txns.forEach(function (t) { t.amount = -t.amount; });
     } else if (f.kind === 'table') {
       if (!f.analysis) f.analysis = TS.analyzeTable(f.rows);
-      var an = { headerIndex: f.analysis.headerIndex, cols: f.analysis.cols, mapping: f.mapping || f.analysis.mapping };
+      var an = { headerIndex: f.analysis.headerIndex, cols: f.analysis.cols, stats: f.analysis.stats, mapping: f.mapping || f.analysis.mapping };
       res = TS.buildTransactions(f.rows, an, { dateOrder: order, flip: f.flip });
       if (order === 'auto' && res.dateOrderSure === false && defOrder !== res.dateOrder) res = TS.buildTransactions(f.rows, an, { dateOrder: defOrder, flip: f.flip });
       f.unsure = order === 'auto' && res.dateOrderSure === false;
@@ -447,6 +448,7 @@
     }
     if (f.kind !== 'ofx') h += '<label class="f">Dates like 03/04<select data-order="' + f.id + '"><option value="auto"' + (f.dateOrder === 'auto' ? ' selected' : '') + '>Auto-detect</option><option value="MDY"' + (f.dateOrder === 'MDY' ? ' selected' : '') + '>Month first (03/04 = 4 March)</option><option value="DMY"' + (f.dateOrder === 'DMY' ? ' selected' : '') + '>Day first (03/04 = 3 April)</option></select></label>';
     h += '<label class="c" style="align-self:end;padding-bottom:8px"><input type="checkbox" data-flip="' + f.id + '"' + (f.flip ? ' checked' : '') + '> Flip signs (credit card statements)</label>';
+    if (f.kind === 'table') h += '<div style="grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items:center">' + (f.mapping || f.dateOrder !== 'auto' || f.flip ? '<button class="btn small" type="button" data-reset="' + f.id + '">Reset to automatic</button>' : '') + '<button class="btn small ghost" type="button" data-report="' + f.id + '">Columns look wrong? Copy a privacy-safe report</button><span class="hint">The report describes the layout only: every letter becomes “a” and every digit “9”.</span></div>';
     return h + '</div></details>';
   }
   function optsHtml() {
@@ -570,6 +572,13 @@
     if (t.closest('[data-download]')) { download(); return; }
     if (t.closest('[data-showall]')) { state.showAll = true; render(); return; }
     if ((el = t.closest('[data-tab]'))) { state.tab = el.getAttribute('data-tab'); render(); return; }
+    if ((el = t.closest('[data-reset]'))) { var fr = fileById(el.getAttribute('data-reset')); fr.mapping = null; fr.dateOrder = 'auto'; fr.flip = false; fr.open = true; compute(fr); render(); return; }
+    if ((el = t.closest('[data-report]'))) {
+      var fp = fileById(el.getAttribute('data-report')), rpt = 'TidyStatement layout report\nfile type: .' + (fp.name.split('.').pop() || '') + ' read as ' + (fp.source || 'table') + '\n' + TS.structureReport(fp.rows, { headerIndex: fp.analysis.headerIndex, cols: fp.analysis.cols, stats: fp.analysis.stats, mapping: fp.mapping || fp.analysis.mapping });
+      var done = function () { window.prompt('Copied. Paste this report to us. It contains no names, numbers or account details:', rpt); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(rpt).then(done, done); else done();
+      ping('ev', 'layout_report'); return;
+    }
     if (t.closest('[data-linkcancel]')) { state.linkFrom = null; render(); return; }
     if ((el = t.closest('[data-link]'))) {
       var uid = el.getAttribute('data-link'), find = function (u) { var hit = null; state.files.forEach(function (ff) { ff.txns.forEach(function (x) { if (x._u === u) hit = x; }); }); return hit; };

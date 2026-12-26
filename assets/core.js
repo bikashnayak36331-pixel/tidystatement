@@ -71,9 +71,9 @@
 
   /* ---------- dates ---------- */
   // order: 'MDY' | 'DMY'. Returns {y,m,d,noYear} or null.
-  function parseDate(s, order, defYear) {
+  function parseDate(s, order, defYear, allowSerial) {
     if (s == null) return null;
-    if (typeof s === 'number') return excelSerial(s);
+    if (typeof s === 'number') return allowSerial === false ? null : excelSerial(s);
     s = String(s).trim().replace(/^["']|["']$/g, '');
     if (!s) return null;
     var m, y, mo, d;
@@ -103,7 +103,7 @@
       if (!validYMD(y, mo, d)) { t = mo; mo = d; d = t; }
       return validYMD(y, mo, d) ? { y: y, m: mo, d: d, noYear: true } : null;
     }
-    if (/^\d{5}(\.\d+)?$/.test(s)) return excelSerial(parseFloat(s));
+    if (allowSerial !== false && /^\d{5}(\.\d+)?$/.test(s)) return excelSerial(parseFloat(s));
     return null;
   }
   function excelSerial(n) {
@@ -219,7 +219,8 @@
     var width = 0;
     rows.forEach(function (r) { if (r.length > width) width = r.length; });
     var body = rows.slice(headerIndex + 1);
-    var sample = body.slice(0, 200);
+    var sample = body.filter(function (r) { var n = 0; for (var q = 0; q < r.length; q++) if (r[q] !== '' && r[q] != null) n++; return n >= 3; }).slice(0, 300);
+    if (sample.length < 3) sample = body.slice(0, 200);
     var stats = [];
     for (j = 0; j < width; j++) {
       var filled = 0, dates = 0, nums = 0, len = 0, neg = 0, serials = 0;
@@ -287,6 +288,20 @@
     return { headerIndex: headerIndex, cols: cols, mapping: mapping, stats: stats };
   }
 
+  // Describes the shape of a table without its contents: letters become a, digits become 9.
+  function maskCell(v) { v = String(v == null ? '' : v); return v.slice(0, 28).replace(/[A-Z]/g, 'A').replace(/[a-z]/g, 'a').replace(/\d/g, '9') + (v.length > 28 ? '…(' + v.length + ')' : ''); }
+  function structureReport(rows, analysis) {
+    var L = [], hi = analysis.headerIndex, map = analysis.mapping;
+    L.push('rows: ' + rows.length + ', header row: ' + (hi + 1) + ', columns: ' + analysis.cols.length);
+    L.push('headers: ' + analysis.cols.map(function (c) { return headRole(c.name) ? c.name : maskCell(c.name); }).join(' | '));
+    L.push('mapping: ' + Object.keys(map).filter(function (k) { return map[k] >= 0; }).map(function (k) { return k + '=' + (map[k] + 1); }).join(', '));
+    L.push('columns (filled/dates/numbers/serials/avg length): ' + (analysis.stats || []).map(function (st, i) { return (i + 1) + ':' + st.filled + '/' + st.dates + '/' + st.nums + '/' + st.serials + '/' + Math.round(st.avgLen); }).join('  '));
+    L.push('rows before the header (masked):'); rows.slice(Math.max(0, hi - 3), Math.max(0, hi)).forEach(function (r) { L.push('  ' + r.map(maskCell).join(' | ')); });
+    L.push('rows after the header (masked):'); rows.slice(hi + 1, hi + 11).forEach(function (r) { L.push('  ' + r.map(maskCell).join(' | ')); });
+    L.push('last rows (masked):'); rows.slice(-4).forEach(function (r) { L.push('  ' + r.map(maskCell).join(' | ')); });
+    return L.join('\n');
+  }
+
   var DEBIT_WORDS = /^(d|dr|db|debit|debits|withdrawal|withdraw|payment|purchase|sale|out|af|soll|charge|fee|pos|atm|check|cheque|-)$/i;
   var CREDIT_WORDS = /^(c|cr|credit|credits|deposit|refund|in|bij|haben|interest|\+)$/i;
 
@@ -295,6 +310,9 @@
     opts = opts || {};
     var map = analysis.mapping, body = rows.slice(analysis.headerIndex + 1), warnings = [], txns = [];
     if (map.date < 0) return { txns: [], warnings: ['No date column was found. Pick the date column manually.'], dateOrder: 'MDY', dateOrderSure: true };
+    var dstat = analysis.stats && analysis.stats[map.date], dateHdr = analysis.cols && analysis.cols[map.date] ? headRole(analysis.cols[map.date].name) === 'date' : false;
+    var serialCol = !dstat || (dstat.serials > 0 && dstat.serials >= dstat.dates && (dateHdr || (analysis.headerIndex < 0 && dstat.serials >= dstat.filled * 0.8)));
+    ['amount', 'debit', 'credit', 'balance'].forEach(function (k) { if (map[k] >= 0 && map[k] === map.date) warnings.push('The same column is chosen for the date and for ' + (k === 'debit' ? 'money out' : k === 'credit' ? 'money in' : k) + '. Use “Reset to automatic” below.'); });
     var det = detectDateOrder(body.map(function (r) { return r[map.date]; }));
     var order = opts.dateOrder && opts.dateOrder !== 'auto' ? opts.dateOrder : det.order;
     var decimal = opts.decimal;
@@ -324,7 +342,7 @@
     var skipped = 0;
     body.forEach(function (r) {
       var raw = r[map.date];
-      var d = parseDate(raw, order);
+      var d = parseDate(raw, order, undefined, serialCol);
       if (!d) { if (r.some(function (c) { return c; })) skipped++; return; }
       var amt = null, a;
       if (map.debit >= 0 || map.credit >= 0) {
@@ -354,7 +372,12 @@
         ref: map.ref >= 0 ? clean(r[map.ref] || '') : ''
       });
     });
-    if (skipped) warnings.push(skipped + ' row' + (skipped > 1 ? 's were' : ' was') + ' skipped (no date or amount).');
+    if (txns.length) {
+      var ys = txns.map(function (t) { return +t.date.slice(0, 4); }), yMin = Math.min.apply(null, ys), yMax = Math.max.apply(null, ys), nowY = new Date().getFullYear();
+      if (yMax - yMin > 12 || yMax > nowY + 1 || yMin < 1990) warnings.push('The dates run from ' + yMin + ' to ' + yMax + ', which does not look like a bank statement. The column chosen for the date is probably wrong: use “Reset to automatic” below.');
+    }
+    if (skipped > 10 && txns.length < skipped / 3) warnings.push('Only ' + txns.length + ' of ' + (txns.length + skipped) + ' rows could be read. The columns chosen below are probably wrong: use “Reset to automatic”, or send us the privacy-safe report.');
+    else if (skipped) warnings.push(skipped + ' row' + (skipped > 1 ? 's were' : ' was') + ' skipped (headings, totals or notes with no date or amount).');
     // check only: a CSV already carries its signs, so count agreement with the balance without changing anything
     var recon = null, snapshot = txns.map(function (t) { return t.amount; });
     if (!opts.flip) { recon = reconcile(txns, null); txns.forEach(function (t, i) { t.amount = snapshot[i]; }); if (recon) { var agree = 0, tot = 0; for (var q = 1; q < txns.length; q++) { var pa = txns[q - 1], cu = txns[q]; if (pa.balance == null || cu.balance == null) continue; tot++; if (Math.abs(round2(cu.balance - pa.balance) - cu.amount) < 0.011 || Math.abs(round2(pa.balance - cu.balance) - pa.amount) < 0.011) agree++; } recon = tot ? { matched: agree, total: tot } : null; } }
@@ -1200,7 +1223,7 @@
 
   return {
     parseAmount: parseAmount, parseAmountEx: parseAmountEx, parseDate: parseDate, detectDateOrder: detectDateOrder,
-    parseCSV: parseCSV, sniffDelimiter: sniffDelimiter, analyzeTable: analyzeTable, buildTransactions: buildTransactions,
+    parseCSV: parseCSV, sniffDelimiter: sniffDelimiter, analyzeTable: analyzeTable, structureReport: structureReport, buildTransactions: buildTransactions,
     parseOFX: parseOFX, parseQIF: parseQIF, parseXLSX: parseXLSX,
     linesFromItems: linesFromItems, extractFromPdfItems: extractFromPdfItems, reconcile: reconcile,
     toCSV: toCSV, toOFX: toOFX, toQIF: toQIF, toXLSX: toXLSX, summarize: summarize, fmtDate: fmtDate,

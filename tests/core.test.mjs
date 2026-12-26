@@ -72,6 +72,15 @@ eq('csv flip', r.txns[0].amount, -4.75);
 r = csv('Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n2026-01-05 10:00:01,2026-01-05 10:00:03,To John,-20.00,0.00,EUR,COMPLETED,80.00\n');
 eq('csv fintech', r.txns.map(t => [t.date, t.description, t.amount, t.balance]), [['2026-01-05', 'To John', -20, 80]]);
 
+// amounts that happen to fall in the spreadsheet-serial range must never become dates
+r = csv('Date,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance\n********,****,****,****,****,****,****\n09/05/26,UPI-A,0001,09/05/26,,40000,168202.88\n19/05/26,UPI-B,0002,19/05/26,,28000,196202.88\n21/05/26,POS C,0003,21/05/26,1500,,194702.88\n');
+eq('serial-range amounts', r.txns.map(t => [t.date, t.amount, t.balance]), [['2026-05-09', 40000, 168202.88], ['2026-05-19', 28000, 196202.88], ['2026-05-21', -1500, 194702.88]]);
+{ const rows = TS.parseCSV('Date,Narration,Deposit Amt.,Closing Balance\n09/05/26,UPI-A,40000,168202.88\n19/05/26,UPI-B,28000,196202.88\n20/05/26,UPI-C,900,197102.88\n'), an = TS.analyzeTable(rows);
+  const bad = TS.buildTransactions(rows, { headerIndex: an.headerIndex, cols: an.cols, stats: an.stats, mapping: { ...an.mapping, date: 2, credit: 0, debit: -1, amount: -1 } });
+  eq('wrong date column reads nothing', bad.txns.length, 0);
+  ok('structure report masks contents', !/UPI|168202/.test(TS.structureReport(rows, an)) && /aaa|AAA-A/.test(TS.structureReport(rows, an)) && TS.structureReport(rows, an).includes('Deposit Amt.')); }
+eq('bare serial needs opt-in', [TS.parseDate('40000', 'MDY', 2026, false), !!TS.parseDate('46027')], [null, true]);
+
 // --- OFX / QIF round trip
 const sample = [
   { date: '2026-01-05', description: 'COFFEE & TEA <HOUSE> with a very long merchant name that goes on', memo: '', amount: -4.75, balance: 100, ref: '' },
