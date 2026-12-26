@@ -935,7 +935,7 @@
   /* ---------- tidy-up helpers ---------- */
   var CATS = [
     ['Income', /\b(payroll|salary|wages|direct dep|dividend|pension|neft cr|salary cr|hmrc|tax refund|interest (paid|payment|earned|credit)|bacs credit)\b/i, 1],
-    ['Transfers', /\b(transfer|xfer|zelle|venmo|paypal|wise|revolut|imps|neft|rtgs|upi|faster payment|standing order|to savings|from savings|wire)\b/i, 0],
+    ['Transfers', /\b(transfer|xfer|zelle|venmo|paypal|wise|revolut|faster payment|standing order|to savings|from savings|wire)\b/i, 0],
     ['Cash', /\b(atm|cash withdrawal|cash deposit|atw|cashpoint)\b/i, 0],
     ['Fees and interest', /\b(fee|fees|service charge|overdraft|interest charge|finance charge|late charge|commission|gst on|bank charges)\b/i, 0],
     ['Taxes', /\b(irs|hmrc|ato|cra|tax payment|vat|gst payment|tds|income tax)\b/i, 0],

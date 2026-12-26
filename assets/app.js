@@ -202,6 +202,49 @@
     });
   }
 
+  /* ---------- spreadsheets: work out what the file really is ---------- */
+  // Banks often give a file an .xlsx or .xls name when it is really an old binary workbook,
+  // an HTML table or plain text. Look at the content, not the name.
+  function sheetWorker(buf) {
+    return new Promise(function (res, rej) {
+      var w;
+      try { w = new Worker(BASE + 'assets/xlsx-worker.js?v=2'); } catch (e) { rej(new Error('This browser could not start the spreadsheet reader.')); return; }
+      w.onmessage = function (e) {
+        w.terminate();
+        if (e.data.error) rej(new Error(/password|encrypt/i.test(e.data.error) ? 'This workbook is password-protected. Open it in Excel, remove the password (File → Info → Protect Workbook → Encrypt with Password, clear it), save it and drop it here again.' : 'This spreadsheet could not be read (' + e.data.error.slice(0, 80) + '). Try saving it as CSV and dropping that instead.'));
+        else res(e.data.rows);
+      };
+      w.onerror = function () { w.terminate(); rej(new Error('The spreadsheet reader could not be loaded. Check your connection and try again.')); };
+      w.postMessage(buf, [buf]);
+    });
+  }
+  function htmlTableRows(text) {
+    var doc = new DOMParser().parseFromString(text, 'text/html'), best = [];
+    doc.querySelectorAll('table').forEach(function (tb) {
+      var rows = [];
+      tb.querySelectorAll('tr').forEach(function (tr) {
+        if (tr.closest('table') !== tb) return;
+        var cells = []; tr.querySelectorAll('th,td').forEach(function (c) { if (c.closest('tr') === tr) cells.push(c.textContent.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim()); });
+        if (cells.some(function (c) { return c; })) rows.push(cells);
+      });
+      if (rows.length > best.length) best = rows;
+    });
+    return best;
+  }
+  function readSpreadsheet(buf) {
+    var u8 = new Uint8Array(buf);
+    var isZip = u8[0] === 0x50 && u8[1] === 0x4b, isOle = u8[0] === 0xd0 && u8[1] === 0xcf && u8[2] === 0x11 && u8[3] === 0xe0;
+    if (isZip) {
+      try { var rows = TS.parseXLSX(u8, window.fflate); if (rows.length) return Promise.resolve(rows); } catch (e) {}
+      return sheetWorker(buf.slice(0));
+    }
+    if (isOle) return sheetWorker(buf.slice(0));
+    var text = decodeText(buf), head = text.slice(0, 4000).replace(/^\uFEFF/, '');
+    if (/urn:schemas-microsoft-com:office:spreadsheet|<\?mso-application/i.test(head)) return sheetWorker(buf.slice(0));
+    if (/^\s*<|<table|<html/i.test(head)) { var hr = htmlTableRows(text); if (hr.length) return Promise.resolve(hr); }
+    return Promise.resolve(TS.parseCSV(text));
+  }
+
   /* ---------- OCR for scanned statements (runs on this device) ---------- */
   var ocrWorker = null, ocrLoading = null;
   function loadOcr() {
@@ -291,11 +334,12 @@
           return Promise.resolve(c);
         }, function (k, items) { f.pages[0] = { items: items }; });
       });
-    } else if (ext === 'xlsx' || ext === 'xlsm') {
+    } else if (/^(xlsx|xlsm|xls|xlsb|xml)$/.test(ext)) {
       f.kind = 'table';
-      job = readAs(file, 'buf').then(function (buf) { f.rows = TS.parseXLSX(new Uint8Array(buf), window.fflate); });
-    } else if (ext === 'xls') {
-      job = Promise.reject(new Error('Old .xls files are not supported. Open it in Excel and save as .xlsx or .csv, then drop it here.'));
+      job = readAs(file, 'buf').then(function (buf) { return readSpreadsheet(buf); }).then(function (rows) {
+        if (!rows || !rows.length) throw new Error('No rows were found in this spreadsheet.');
+        f.rows = rows;
+      });
     } else {
       job = readAs(file, 'buf').then(function (buf) {
         var text = decodeText(buf), head = text.slice(0, 2000);
@@ -355,7 +399,7 @@
     return '<div class="drop" id="ts-drop" tabindex="0" role="button" aria-label="Choose statement files">' +
       (compact ? '<p style="margin:0"><strong>Add another statement</strong> — drop it here or <span class="linkbtn">choose a file</span></p>'
         : '<h2>Drop your bank statement here</h2><p>PDF (downloaded or scanned), a photo, CSV, Excel, OFX, QFX, QBO or QIF. Several files at once is fine.</p><div class="row"><button class="btn big" type="button" data-pick>Choose files</button><button class="btn big ghost" type="button" data-sample="pdf">Try a sample statement</button></div><p class="fine muted"><span class="lock">🔒 Files are read on this device. Nothing is uploaded.</span></p>') +
-      '<input type="file" id="ts-input" multiple hidden accept=".pdf,.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ofx,.qfx,.qbo,.qif,.png,.jpg,.jpeg,.webp,image/*"></div>';
+      '<input type="file" id="ts-input" multiple hidden accept=".pdf,.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.xlsb,.ofx,.qfx,.qbo,.qif,.png,.jpg,.jpeg,.webp,image/*"></div>';
   }
   function fileHtml(f) {
     var vf = f.verify, checked = vf && vf.hasBalance ? (vf.ok || 0) + (vf.fixed || 0) : 0, need = f.txns.filter(function (t) { return t.check === 'review'; }).length;
