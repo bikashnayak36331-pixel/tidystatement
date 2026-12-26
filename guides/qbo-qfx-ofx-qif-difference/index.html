@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QBO vs QFX vs OFX vs QIF: which bank file do you need? | TidyStatement</title>
+<meta name="description" content="The four bank download formats explained in plain language, which software wants which, and how to get from one to another.">
+<link rel="canonical" href="https://bikashnayak36331-pixel.github.io/tidystatement/guides/qbo-qfx-ofx-qif-difference/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TidyStatement">
+<meta property="og:title" content="QBO vs QFX vs OFX vs QIF: which bank file do you need? | TidyStatement">
+<meta property="og:description" content="The four bank download formats explained in plain language, which software wants which, and how to get from one to another.">
+<meta property="og:url" content="https://bikashnayak36331-pixel.github.io/tidystatement/guides/qbo-qfx-ofx-qif-difference/">
+<meta property="og:image" content="https://bikashnayak36331-pixel.github.io/tidystatement/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c7a63">
+<link rel="icon" href="/tidystatement/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/tidystatement/assets/style.css?v=1798300758">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bikashnayak36331-pixel.github.io/tidystatement/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/"},{"@type":"ListItem","position":3,"name":"QBO vs QFX vs OFX vs QIF: which bank file do you need?","item":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/qbo-qfx-ofx-qif-difference/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"QBO vs QFX vs OFX vs QIF: which bank file do you need?","description":"The four bank download formats explained in plain language, which software wants which, and how to get from one to another.","datePublished":"2026-12-26","dateModified":"2026-12-26","author":{"@type":"Organization","name":"TidyStatement"},"publisher":{"@type":"Organization","name":"TidyStatement"},"mainEntityOfPage":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/qbo-qfx-ofx-qif-difference/"}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="logo" href="/tidystatement/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0c7a63"/><path d="M9 10h14M9 16h14M9 22h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M20.5 22.2l2 2 3.6-4.2" stroke="#9be3cf" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TidyStatement</span></a>
+<nav class="nav" aria-label="Main">
+<a class="hide-xs" href="/tidystatement/convert/">Converters</a>
+<a class="hide-sm" href="/tidystatement/banks/">Banks</a>
+<a class="hide-sm" href="/tidystatement/guides/">Guides</a>
+<a href="/tidystatement/pricing/">Pricing</a>
+<a class="btn small" href="/tidystatement/pricing/" data-unlock>Unlock Pro</a>
+</nav></div></header>
+<main id="main">
+<div class="wrap"><article class="prose"><section class="hero" style="padding-bottom:0"><nav class="crumbs" aria-label="Breadcrumb"><a href="/tidystatement/">Home</a> › <a href="/tidystatement/guides/">Guides</a> › Guide</nav><h1>QBO vs QFX vs OFX vs QIF: which bank file do you need?</h1><p class="lead">The four bank download formats explained in plain language, which software wants which, and how to get from one to another.</p></section>
+<p>Banks and accounting programs talk to each other with four file types that look almost identical from the outside. Picking the wrong one is the most common reason an import fails. Here is what each one is and when to use it.</p>
+<div class="scroll"><table class="cmp"><thead><tr><th>Format</th><th>What it is</th><th>Use it for</th></tr></thead><tbody>
+<tr><td><strong>OFX</strong></td><td>The open standard. A structured file with account details and one block per transaction, each with a unique ID.</td><td>GnuCash, Microsoft Money, Banktivity, MoneyDance, Xero, Wave, FreeAgent</td></tr>
+<tr><td><strong>QFX</strong></td><td>OFX with one extra line: Intuit’s bank ID (<code>INTU.BID</code>). Also called Web Connect for Quicken.</td><td>Quicken for Windows and Mac</td></tr>
+<tr><td><strong>QBO</strong></td><td>The same idea for QuickBooks: OFX plus an <code>INTU.BID</code> that QuickBooks checks.</td><td>QuickBooks Desktop bank feeds, QuickBooks Online uploads</td></tr>
+<tr><td><strong>QIF</strong></td><td>The oldest and simplest: a few lines per transaction (date, amount, payee, memo). No account details, no unique IDs.</td><td>Older Quicken, Banktivity, GnuCash, most hobby budgeting tools</td></tr>
+</tbody></table></div>
+<h2>The two things that go wrong</h2>
+<p><strong>1. The bank ID.</strong> QBO and QFX files carry a number that identifies the bank. QuickBooks and Quicken look that number up in their own list of supported banks. If it is missing or unknown, the import is refused even though the transactions are perfectly valid. A converter has to write a bank ID the program accepts.</p>
+<p><strong>2. Duplicates.</strong> OFX, QFX and QBO give each transaction an ID (<code>FITID</code>). Import the same month twice and the program skips what it has already seen. QIF has no IDs, so importing an overlapping file creates duplicates. If you use QIF, import each period once.</p>
+<h2>Which one should you pick?</h2>
+<ul><li><strong>QuickBooks Desktop:</strong> QBO. It is the only bank file it imports.</li>
+<li><strong>QuickBooks Online:</strong> QBO works, and so does a simple three-column CSV.</li>
+<li><strong>Quicken:</strong> QFX for current versions, QIF for very old ones.</li>
+<li><strong>Xero:</strong> OFX or Xero’s own CSV layout.</li>
+<li><strong>GnuCash, MoneyDance, Banktivity:</strong> OFX first, QIF as a fallback.</li>
+<li><strong>Just want to look at the numbers:</strong> Excel or CSV.</li></ul>
+<h2>Converting between them</h2>
+<p>Because QBO, QFX and OFX share the same skeleton, converting between them is mostly a matter of adding or changing the bank ID and the account block. TidyStatement reads any of the four, plus PDF, CSV and Excel, and writes any of the four. The conversion happens in your browser, so the file is never uploaded.</p>
+<div class="callout"><p><strong>Convert a statement now.</strong> <a href="/tidystatement/">Open the converter</a>, drop in a PDF, CSV or Excel statement and download the format you need. It runs in your browser and nothing is uploaded.</p></div>
+<h2>More guides</h2><ul><li><a href="/tidystatement/guides/import-bank-statement-quickbooks-desktop/">How to import a bank statement into QuickBooks Desktop when the bank only gives you a PDF or CSV</a></li><li><a href="/tidystatement/guides/quickbooks-unable-to-verify-financial-institution/">Fix: “QuickBooks is unable to verify the Financial Institution information for this download”</a></li><li><a href="/tidystatement/guides/convert-pdf-bank-statement-to-excel-without-uploading/">How to convert a PDF bank statement to Excel without uploading it anywhere</a></li><li><a href="/tidystatement/guides/import-csv-bank-statement-into-xero/">How to import a bank statement into Xero from CSV or PDF</a></li><li><a href="/tidystatement/guides/credit-card-statement-to-quickbooks/">How to get a credit card statement into QuickBooks or Xero with the signs the right way round</a></li><li><a href="/tidystatement/guides/clean-up-bank-csv-for-accounting-software/">Why your bank CSV will not import, and how to fix it</a></li></ul></article></div>
+</main>
+<footer class="foot"><div class="wrap">
+<div class="cols">
+<div><h4>Convert</h4><ul>
+<li><a href="/tidystatement/convert/pdf-to-excel/">PDF to Excel</a></li><li><a href="/tidystatement/convert/pdf-to-csv/">PDF to CSV</a></li><li><a href="/tidystatement/convert/pdf-to-qbo/">PDF to QBO</a></li><li><a href="/tidystatement/convert/csv-to-qbo/">CSV to QBO</a></li><li><a href="/tidystatement/convert/csv-to-ofx/">CSV to OFX</a></li><li><a href="/tidystatement/convert/">All converters</a></li></ul></div>
+<div><h4>For your software</h4><ul>
+<li><a href="/tidystatement/convert/pdf-to-quickbooks-online/">QuickBooks Online</a></li><li><a href="/tidystatement/convert/pdf-to-qbo/">QuickBooks Desktop</a></li><li><a href="/tidystatement/convert/pdf-to-xero/">Xero</a></li><li><a href="/tidystatement/convert/pdf-to-qfx/">Quicken</a></li><li><a href="/tidystatement/convert/pdf-to-ynab/">YNAB</a></li></ul></div>
+<div><h4>Learn</h4><ul>
+<li><a href="/tidystatement/guides/">Guides</a></li><li><a href="/tidystatement/banks/">Supported banks</a></li><li><a href="/tidystatement/guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a></li></ul></div>
+<div><h4>TidyStatement</h4><ul>
+<li><a href="/tidystatement/pricing/">Pricing</a></li><li><a href="/tidystatement/contact/">Contact</a></li><li><a href="/tidystatement/privacy/">Privacy</a></li><li><a href="/tidystatement/terms/">Terms</a></li></ul></div>
+</div>
+<p class="legal">© 2026 TidyStatement. Statements are converted in your browser and never uploaded. TidyStatement is an independent tool and is not affiliated with, endorsed by or sponsored by any bank or software company named on this site. All trademarks belong to their owners.</p>
+</div></footer>
+
+<script src="/tidystatement/assets/app.js?v=1798300758"></script>
+</body>
+</html>

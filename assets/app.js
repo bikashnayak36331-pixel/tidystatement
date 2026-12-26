@@ -1,0 +1,392 @@
+/* TidyStatement interface. Statements are read and converted on this device only.
+   The only network calls are: an anonymous page counter, licence checks and the contact form. */
+(function () {
+  'use strict';
+  var script = document.currentScript;
+  var BASE = script.src.replace(/assets\/app\.js.*$/, '');
+  var API = 'https://pkcluieclazvrswfezau.supabase.co/functions/v1/api';
+  var FREE_ROWS = 20, PRICE = '$19';
+  var TS = window.TS;
+
+  var FORMATS = [
+    { id: 'xlsx', label: 'Excel', sub: '.xlsx', ext: 'xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+    { id: 'csv', label: 'CSV', sub: '', ext: 'csv', mime: 'text/csv' },
+    { id: 'qbo', label: 'QuickBooks', sub: '.qbo', ext: 'qbo', mime: 'application/vnd.intu.qbo' },
+    { id: 'qfx', label: 'Quicken', sub: '.qfx', ext: 'qfx', mime: 'application/vnd.intu.qfx' },
+    { id: 'ofx', label: 'OFX', sub: '', ext: 'ofx', mime: 'application/x-ofx' },
+    { id: 'qif', label: 'QIF', sub: '', ext: 'qif', mime: 'application/qif' },
+    { id: 'xero', label: 'Xero', sub: 'CSV', ext: 'csv', mime: 'text/csv' },
+    { id: 'qbocsv', label: 'QuickBooks Online', sub: 'CSV', ext: 'csv', mime: 'text/csv' },
+    { id: 'ynab', label: 'YNAB', sub: 'CSV', ext: 'csv', mime: 'text/csv' }
+  ];
+  var ROLES = [['date', 'Date'], ['description', 'Description'], ['payee', 'Payee'], ['amount', 'Amount (one column)'], ['debit', 'Money out'], ['credit', 'Money in'], ['balance', 'Balance'], ['type', 'Debit/credit marker'], ['ref', 'Reference / cheque no.']];
+
+  function $(sel, el) { return (el || document).querySelector(sel); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  function money(n) { return (n < 0 ? '-' : '') + Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function ping(kind, name, ref) {
+    try {
+      var body = JSON.stringify({ k: kind, n: name, r: ref || '' });
+      if (navigator.sendBeacon) navigator.sendBeacon(API + '/hit', new Blob([body], { type: 'text/plain' }));
+      else fetch(API + '/hit', { method: 'POST', body: body, keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
+  function isPro() { return !!store('ts_key'); }
+
+  /* ---------- page counter ---------- */
+  (function () {
+    var path = location.pathname.replace(/^.*\/tidystatement/, '') || '/';
+    var ref = '';
+    try { if (document.referrer) { var h = new URL(document.referrer).hostname; if (h && h !== location.hostname) ref = h; } } catch (e) {}
+    var src = new URLSearchParams(location.search).get('ref') || new URLSearchParams(location.search).get('utm_source');
+    ping('pv', path, src || ref);
+  })();
+
+  /* ---------- licence ---------- */
+  function refreshProUI() {
+    document.querySelectorAll('[data-unlock]').forEach(function (b) {
+      if (isPro()) { b.textContent = 'Pro ✓'; b.classList.add('ghost'); }
+    });
+  }
+  function verifyKey(key) {
+    return fetch(API + '/verify?key=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (j) { return !!j.valid; });
+  }
+  (function recheck() {
+    var key = store('ts_key'), last = +store('ts_key_checked') || 0;
+    if (!key || Date.now() - last < 7 * 864e5) return;
+    verifyKey(key).then(function (ok) { if (ok) store('ts_key_checked', String(Date.now())); else { store('ts_key', null); refreshProUI(); } }).catch(function () {});
+  })();
+
+  var modal;
+  function openUnlock(reason) {
+    if (!modal) {
+      modal = document.createElement('dialog');
+      modal.className = 'modal';
+      document.body.appendChild(modal);
+      modal.addEventListener('click', function (e) { if (e.target === modal) modal.close(); });
+    }
+    var pro = isPro();
+    modal.innerHTML = '<div class="in"><button class="x" aria-label="Close" data-close>×</button>' + (pro
+      ? '<h2>Pro is active on this browser</h2><p>Thank you. Your licence key:</p><div class="keybox">' + esc(store('ts_key')) + '</div><p class="muted" style="margin-top:12px">Keep this key. Enter it on any other browser to unlock Pro there too.</p><button class="btn ghost" data-close>Close</button>'
+      : '<h2>Unlock every transaction</h2><p class="muted">' + esc(reason || 'The free version exports the first ' + FREE_ROWS + ' transactions of each conversion.') + '</p>' +
+        '<ul><li><strong>Unlimited transactions</strong> and files</li><li>Every format: Excel, CSV, QBO, QFX, OFX, QIF, Xero, YNAB</li><li><strong>' + PRICE + ' once.</strong> No subscription, no account</li><li>Still 100% private: nothing is uploaded</li></ul>' +
+        '<button class="btn big" style="width:100%" data-buy>Unlock Pro for ' + PRICE + ' — pay with PayPal or card</button>' +
+        '<p class="muted center" style="font-size:.86rem;margin:10px 0 0">One-time payment handled by PayPal. Your key appears right after payment.</p>' +
+        '<div class="sep"></div><label class="f" for="ts-key">Already have a licence key?</label><div class="rowf"><input class="field" id="ts-key" placeholder="TS-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false"><button class="btn ghost" data-activate>Activate</button></div><p class="msg" id="ts-key-msg" role="status"></p>' +
+        '<details><summary class="muted" style="cursor:pointer;font-size:.9rem">Lost your key?</summary><p class="muted" style="font-size:.9rem;margin:8px 0">Enter the PayPal email you paid with and the PayPal transaction ID from your receipt.</p><div class="rowf" style="flex-wrap:wrap"><input class="field" id="ts-rec-email" type="email" placeholder="PayPal email"><input class="field" id="ts-rec-txn" placeholder="Transaction ID"><button class="btn ghost" data-recover>Find key</button></div><p class="msg" id="ts-rec-msg" role="status"></p></details>') + '</div>';
+    if (!modal.open) modal.showModal();
+    ping('ev', 'unlock_open');
+  }
+  function activate(key, msgEl) {
+    key = String(key || '').trim().toUpperCase();
+    if (!/^TS(-[A-Z0-9]{5}){4}$/.test(key)) { msgEl.className = 'msg err'; msgEl.textContent = 'That does not look like a licence key.'; return; }
+    msgEl.className = 'msg'; msgEl.textContent = 'Checking…';
+    verifyKey(key).then(function (ok) {
+      if (!ok) { msgEl.className = 'msg err'; msgEl.textContent = 'This key was not found. Check for typos.'; return; }
+      store('ts_key', key); store('ts_key_checked', String(Date.now()));
+      ping('ev', 'license_activated');
+      refreshProUI(); if (modal && modal.open) openUnlock(); render();
+    }).catch(function () { msgEl.className = 'msg err'; msgEl.textContent = 'Could not reach the licence server. Check your connection and try again.'; });
+  }
+  function startCheckout() {
+    var token = (crypto.randomUUID ? crypto.randomUUID() : 't' + Date.now() + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2)).toLowerCase();
+    store('ts_token', token);
+    ping('ev', 'checkout_click');
+    location.href = API + '/checkout?t=' + encodeURIComponent(token) + '&src=' + encodeURIComponent(location.pathname.replace(/^.*\/tidystatement/, '') || '/');
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-unlock],[data-close],[data-buy],[data-activate],[data-recover]');
+    if (!t) return;
+    if (t.hasAttribute('data-unlock')) { e.preventDefault(); openUnlock(); }
+    else if (t.hasAttribute('data-close')) modal && modal.close();
+    else if (t.hasAttribute('data-buy')) startCheckout();
+    else if (t.hasAttribute('data-activate')) activate($('#ts-key').value, $('#ts-key-msg'));
+    else if (t.hasAttribute('data-recover')) {
+      var m = $('#ts-rec-msg'); m.className = 'msg'; m.textContent = 'Looking…';
+      fetch(API + '/recover', { method: 'POST', body: JSON.stringify({ email: $('#ts-rec-email').value, txn: $('#ts-rec-txn').value }) }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j.found) { $('#ts-key').value = j.key; activate(j.key, $('#ts-key-msg')); m.textContent = ''; }
+        else { m.className = 'msg err'; m.textContent = 'No purchase matched. Check both values, or use the contact page.'; }
+      }).catch(function () { m.className = 'msg err'; m.textContent = 'Could not reach the server.'; });
+    }
+  });
+
+  /* ---------- thank-you page ---------- */
+  var thanks = $('#ts-thanks');
+  if (thanks) {
+    var token = new URLSearchParams(location.search).get('t') || store('ts_token') || '';
+    var tries = 0;
+    var poll = function () {
+      tries++;
+      fetch(API + '/status?t=' + encodeURIComponent(token)).then(function (r) { return r.json(); }).then(function (j) {
+        if (j.paid) {
+          store('ts_key', j.key); store('ts_key_checked', String(Date.now())); ping('ev', 'purchase_confirmed'); refreshProUI();
+          thanks.innerHTML = '<h1>Thank you — Pro is unlocked</h1><p class="lead">This browser is ready. Save your licence key so you can unlock other browsers too:</p><div class="keybox">' + esc(j.key) + '</div><p style="margin-top:22px"><a class="btn big" href="' + BASE + '">Start converting</a></p>';
+        } else if (tries < 60) setTimeout(poll, 3000);
+        else thanks.innerHTML = '<h1>Payment is taking longer than usual to confirm</h1><p class="lead">PayPal has not confirmed the payment yet. This can take a few minutes. Keep this page open or come back to it later — your key will appear here.</p><p>If you have a PayPal receipt, you can also fetch your key yourself: open <a href="' + BASE + 'pricing/">Pricing</a>, choose “Unlock Pro”, then “Lost your key?”. Still stuck? <a href="' + BASE + 'contact/">Contact us</a> and we will sort it out.</p><p><button class="btn" onclick="location.reload()">Check again</button></p>';
+      }).catch(function () { if (tries < 60) setTimeout(poll, 4000); });
+    };
+    if (token) poll(); else thanks.innerHTML = '<h1>Thanks for visiting</h1><p class="lead">No payment reference was found on this page. If you just paid, use “Lost your key?” in the unlock window with your PayPal email and transaction ID.</p><p><a class="btn" href="' + BASE + '">Back to the converter</a></p>';
+  }
+
+  /* ---------- contact form ---------- */
+  var cform = $('#ts-contact');
+  if (cform) cform.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msg = $('#ts-contact-msg'); msg.className = 'msg'; msg.textContent = 'Sending…';
+    fetch(API + '/contact', { method: 'POST', body: JSON.stringify({ email: cform.email.value, message: cform.message.value }) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ok) { msg.className = 'msg ok'; msg.textContent = 'Sent. We reply by email, usually within two working days.'; cform.reset(); }
+      else { msg.className = 'msg err'; msg.textContent = j.error || 'Could not send. Please try again.'; }
+    }).catch(function () { msg.className = 'msg err'; msg.textContent = 'Could not send. Please try again.'; });
+  });
+
+  refreshProUI();
+
+  /* ---------- converter ---------- */
+  var root = $('#ts-app');
+  if (!root || !TS) return;
+  var preset = root.getAttribute('data-to') || 'xlsx';
+  var defOrder = root.getAttribute('data-order') || (/^(en-US|en-PH|es-US|en-CA)$/i.test(navigator.language || '') ? 'MDY' : 'DMY');
+  var saved = {};
+  try { saved = JSON.parse(store('ts_opts') || '{}'); } catch (e) {}
+  var state = {
+    files: [], seq: 0, showAll: false,
+    format: FORMATS.some(function (f) { return f.id === preset; }) ? preset : 'xlsx',
+    opts: { acctType: saved.acctType || 'CHECKING', currency: root.getAttribute('data-currency') || saved.currency || 'USD', acctId: '', intuBid: saved.intuBid || '3000', dateFormat: saved.dateFormat || (defOrder === 'DMY' ? 'DMY' : 'MDY'), csvDate: saved.csvDate || 'ISO' }
+  };
+  var pdfjsPromise = null;
+  function loadPdfjs() {
+    if (!pdfjsPromise) pdfjsPromise = import(BASE + 'assets/vendor/pdf.min.mjs').then(function (m) { m.GlobalWorkerOptions.workerSrc = BASE + 'assets/vendor/pdf.worker.min.mjs'; return m; });
+    return pdfjsPromise;
+  }
+  function readAs(file, how) {
+    return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = function () { rej(new Error('Could not read the file.')); }; if (how === 'text') fr.readAsText(file); else fr.readAsArrayBuffer(file); });
+  }
+  function decodeText(buf) {
+    var u8 = new Uint8Array(buf);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(u8); } catch (e) { return new TextDecoder('windows-1252').decode(u8); }
+  }
+  function pdfPages(buf, password) {
+    return loadPdfjs().then(function (pdfjs) {
+      return pdfjs.getDocument({ data: new Uint8Array(buf), password: password, verbosity: 0 }).promise.then(function (doc) {
+        var pages = [], chain = Promise.resolve();
+        for (var p = 1; p <= doc.numPages; p++) (function (p) {
+          chain = chain.then(function () { return doc.getPage(p); }).then(function (page) { return page.getTextContent(); }).then(function (tc) {
+            pages.push({ items: tc.items.map(function (it) { return { str: it.str, x: it.transform[4], y: it.transform[5], w: it.width, h: it.height }; }) });
+          });
+        })(p);
+        return chain.then(function () { return pages; });
+      });
+    });
+  }
+
+  function addFile(file) {
+    var f = { id: ++state.seq, name: file.name, size: file.size, status: 'reading', kind: '', txns: [], warnings: [], dateOrder: 'auto', flip: false, mapping: null };
+    state.files.push(f); render();
+    var ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [, ''])[1].toLowerCase();
+    var job;
+    if (ext === 'pdf' || file.type === 'application/pdf') {
+      f.kind = 'pdf';
+      job = readAs(file, 'buf').then(function (buf) {
+        var attempt = function (pw) {
+          return pdfPages(buf.slice(0), pw).catch(function (err) {
+            if (err && err.name === 'PasswordException') {
+              var entered = window.prompt(err.code === 2 ? 'Wrong password. Try again:' : 'This PDF is password-protected. Enter its password (it stays on this device):');
+              if (entered == null) throw new Error('A password is needed to open this PDF.');
+              return attempt(entered);
+            }
+            throw err;
+          });
+        };
+        return attempt(undefined);
+      }).then(function (pages) { f.pages = pages; });
+    } else if (ext === 'xlsx' || ext === 'xlsm') {
+      f.kind = 'table';
+      job = readAs(file, 'buf').then(function (buf) { f.rows = TS.parseXLSX(new Uint8Array(buf), window.fflate); });
+    } else if (ext === 'xls') {
+      job = Promise.reject(new Error('Old .xls files are not supported. Open it in Excel and save as .xlsx or .csv, then drop it here.'));
+    } else {
+      job = readAs(file, 'buf').then(function (buf) {
+        var text = decodeText(buf), head = text.slice(0, 2000);
+        if (/OFXHEADER|<OFX>/i.test(head) || ext === 'ofx' || ext === 'qfx' || ext === 'qbo') { f.kind = 'ofx'; f.text = text; }
+        else if (/^\s*!Type:/im.test(head) || ext === 'qif') { f.kind = 'qif'; f.text = text; }
+        else if (/^%PDF/.test(head)) throw new Error('This file is a PDF with a different extension. Rename it to .pdf and try again.');
+        else { f.kind = 'table'; f.rows = TS.parseCSV(text); }
+      });
+    }
+    job.then(function () { compute(f); f.status = 'ok'; ping('ev', 'file_' + (f.kind === 'table' ? (ext === 'xlsx' ? 'xlsx' : 'csv') : f.kind)); ping('ev', f.txns.length ? 'convert_ok' : 'convert_empty'); })
+      .catch(function (err) { f.status = 'error'; f.error = (err && err.message) || 'Could not read this file.'; ping('ev', 'convert_fail'); })
+      .then(render);
+  }
+
+  function compute(f) {
+    var res, order = f.dateOrder;
+    f.unsure = false;
+    if (f.kind === 'pdf') {
+      res = TS.extractFromPdfItems(f.pages, { dateOrder: order });
+      if (order === 'auto' && res.dateOrderSure === false && defOrder !== res.dateOrder) res = TS.extractFromPdfItems(f.pages, { dateOrder: defOrder });
+      f.unsure = order === 'auto' && res.dateOrderSure === false;
+      if (f.flip) res.txns.forEach(function (t) { t.amount = -t.amount; });
+    } else if (f.kind === 'table') {
+      if (!f.analysis) f.analysis = TS.analyzeTable(f.rows);
+      var an = { headerIndex: f.analysis.headerIndex, cols: f.analysis.cols, mapping: f.mapping || f.analysis.mapping };
+      res = TS.buildTransactions(f.rows, an, { dateOrder: order, flip: f.flip });
+      if (order === 'auto' && res.dateOrderSure === false && defOrder !== res.dateOrder) res = TS.buildTransactions(f.rows, an, { dateOrder: defOrder, flip: f.flip });
+      f.unsure = order === 'auto' && res.dateOrderSure === false;
+    } else if (f.kind === 'ofx') {
+      res = TS.parseOFX(f.text);
+      if (f.flip) res.txns.forEach(function (t) { t.amount = -t.amount; });
+    } else if (f.kind === 'qif') {
+      res = TS.parseQIF(f.text, order === 'auto' ? undefined : order);
+      if (order === 'auto' && res.dateOrderSure === false && defOrder !== res.dateOrder) res = TS.parseQIF(f.text, defOrder);
+      f.unsure = order === 'auto' && res.dateOrderSure === false;
+      if (f.flip) res.txns.forEach(function (t) { t.amount = -t.amount; });
+    }
+    f.txns = res.txns; f.warnings = res.warnings || []; f.recon = res.recon || null; f.usedOrder = res.dateOrder;
+    f.txns.forEach(function (t, i) { t._f = f.id; t._i = i; });
+    if (!f.txns.length && !f.warnings.length) f.warnings.push('No transactions were found in this file.');
+  }
+  function allTxns() { var out = []; state.files.forEach(function (f) { if (f.status === 'ok') out = out.concat(f.txns); }); return out; }
+
+  /* ---------- rendering ---------- */
+  function dropHtml(compact) {
+    return '<div class="drop" id="ts-drop" tabindex="0" role="button" aria-label="Choose statement files">' +
+      (compact ? '<p style="margin:0"><strong>Add another statement</strong> — drop it here or <span class="linkbtn">choose a file</span></p>'
+        : '<h2>Drop your bank statement here</h2><p>PDF, CSV, Excel, OFX, QFX, QBO or QIF. Several files at once is fine.</p><div class="row"><button class="btn big" type="button" data-pick>Choose files</button><button class="btn big ghost" type="button" data-sample="pdf">Try a sample statement</button></div><p class="fine muted"><span class="lock">🔒 Files are read on this device. Nothing is uploaded.</span></p>') +
+      '<input type="file" id="ts-input" multiple hidden accept=".pdf,.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ofx,.qfx,.qbo,.qif"></div>';
+  }
+  function fileHtml(f) {
+    var meta = f.status === 'reading' ? '<span class="meta">Reading…</span>' : f.status === 'error' ? '<span class="err">' + esc(f.error) + '</span>'
+      : '<span class="meta">' + f.txns.length + ' transaction' + (f.txns.length === 1 ? '' : 's') + '</span>' + (f.recon && f.recon.total >= 2 ? (f.recon.matched === f.recon.total ? ' <span class="badge" title="Each amount agrees with the running balance printed on the statement">✓ balances check out</span>' : ' <span class="badge warn" title="Rows that agree with the running balance">' + f.recon.matched + '/' + f.recon.total + ' rows match balance</span>') : '');
+    return '<li><span class="name">' + esc(f.name) + '</span>' + meta + '<span class="sp"><button class="btn small ghost" type="button" data-remove="' + f.id + '">Remove</button></span></li>';
+  }
+  function adjustHtml(f) {
+    if (f.status !== 'ok') return '';
+    var h = '<details class="adjust"' + (f.open || f.unsure || !f.txns.length ? ' open' : '') + ' data-adj="' + f.id + '"><summary>Adjust how “' + esc(f.name) + '” is read</summary><div class="grid">';
+    if (f.kind === 'table') {
+      var map = f.mapping || f.analysis.mapping;
+      ROLES.forEach(function (r) {
+        h += '<label class="f">' + r[1] + '<select data-map="' + f.id + ':' + r[0] + '"><option value="-1">— none —</option>' +
+          f.analysis.cols.map(function (c) { return '<option value="' + c.index + '"' + (map[r[0]] === c.index ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>';
+      });
+    }
+    if (f.kind !== 'ofx') h += '<label class="f">Dates like 03/04<select data-order="' + f.id + '"><option value="auto"' + (f.dateOrder === 'auto' ? ' selected' : '') + '>Auto-detect</option><option value="MDY"' + (f.dateOrder === 'MDY' ? ' selected' : '') + '>Month first (03/04 = 4 March)</option><option value="DMY"' + (f.dateOrder === 'DMY' ? ' selected' : '') + '>Day first (03/04 = 3 April)</option></select></label>';
+    h += '<label class="c" style="align-self:end;padding-bottom:8px"><input type="checkbox" data-flip="' + f.id + '"' + (f.flip ? ' checked' : '') + '> Flip signs (credit card statements)</label>';
+    return h + '</div></details>';
+  }
+  function optsHtml() {
+    var o = state.opts, f = state.format, h = '';
+    var acct = '<label class="f">Account type<select data-opt="acctType"><option value="CHECKING"' + (o.acctType === 'CHECKING' ? ' selected' : '') + '>Bank / checking</option><option value="SAVINGS"' + (o.acctType === 'SAVINGS' ? ' selected' : '') + '>Savings</option><option value="CREDITCARD"' + (o.acctType === 'CREDITCARD' ? ' selected' : '') + '>Credit card</option></select></label>';
+    if (f === 'qbo' || f === 'qfx' || f === 'ofx') {
+      h += acct + '<label class="f">Currency<input type="text" class="field" data-opt="currency" maxlength="3" value="' + esc(o.currency) + '"></label>' +
+        '<label class="f">Account number (optional)<input type="text" class="field" data-opt="acctId" value="' + esc(o.acctId) + '" placeholder="Last digits are enough"></label>';
+      if (f !== 'ofx') h += '<label class="f">Bank ID for ' + (f === 'qbo' ? 'QuickBooks' : 'Quicken') + '<select data-opt="intuBid"><option value="3000"' + (o.intuBid === '3000' ? ' selected' : '') + '>Default (3000) — works for most imports</option><option value="10898"' + (o.intuBid === '10898' ? ' selected' : '') + '>10898</option><option value="custom"' + (o.intuBid !== '3000' && o.intuBid !== '10898' ? ' selected' : '') + '>Custom…</option></select></label>';
+    } else if (f === 'qif') {
+      h += acct + '<label class="f">Date format<select data-opt="dateFormat"><option value="MDY"' + (o.dateFormat === 'MDY' ? ' selected' : '') + '>MM/DD/YYYY</option><option value="DMY"' + (o.dateFormat === 'DMY' ? ' selected' : '') + '>DD/MM/YYYY</option></select></label>';
+    } else if (f === 'csv') {
+      h += '<label class="f">Date format<select data-opt="csvDate"><option value="ISO"' + (o.csvDate === 'ISO' ? ' selected' : '') + '>2026-01-31</option><option value="MDY"' + (o.csvDate === 'MDY' ? ' selected' : '') + '>01/31/2026</option><option value="DMY"' + (o.csvDate === 'DMY' ? ' selected' : '') + '>31/01/2026</option></select></label>';
+    }
+    return h ? '<div class="opts">' + h + '</div>' : '';
+  }
+  function render() {
+    if (!state.files.length) { root.innerHTML = dropHtml(false); return; }
+    var tx = allTxns(), sum = TS.summarize(tx), pro = isPro();
+    var warnings = [];
+    state.files.forEach(function (f) {
+      if (f.status !== 'ok') return;
+      f.warnings.forEach(function (w) { warnings.push(esc(f.name) + ': ' + esc(w)); });
+      if (f.unsure && f.txns.length) warnings.push(esc(f.name) + ': dates such as 03/04 could be read two ways. They were read ' + (f.usedOrder === 'DMY' ? 'day first' : 'month first') + '. Change this under “Adjust” if that is wrong.');
+    });
+    var h = '<ul class="filelist">' + state.files.map(fileHtml).join('') + '</ul>';
+    if (warnings.length) h += '<div class="notice" role="status"><ul><li>' + warnings.join('</li><li>') + '</li></ul></div>';
+    if (tx.length) {
+      h += '<div class="stats"><div class="stat"><div class="k">Transactions</div><div class="v">' + sum.count + '</div></div><div class="stat"><div class="k">Period</div><div class="v" style="font-size:.98rem">' + sum.from + ' → ' + sum.to + '</div></div><div class="stat"><div class="k">Money in</div><div class="v" style="color:var(--pos)">' + money(sum.moneyIn) + '</div></div><div class="stat"><div class="k">Money out</div><div class="v" style="color:var(--neg)">' + money(sum.moneyOut) + '</div></div></div>';
+    }
+    h += state.files.map(adjustHtml).join('');
+    if (tx.length) {
+      var hasBal = tx.some(function (t) { return t.balance != null; }), limit = state.showAll ? tx.length : Math.min(tx.length, 150);
+      h += '<div class="tablewrap"><table class="tx"><thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th>' + (hasBal ? '<th class="num bal">Balance</th>' : '') + '<th></th></tr></thead><tbody>';
+      for (var i = 0; i < limit; i++) {
+        var t = tx[i];
+        h += '<tr><td class="date">' + t.date + '</td><td>' + esc(t.description) + (t.memo ? ' <span class="muted">· ' + esc(t.memo) + '</span>' : '') + '</td><td class="num ' + (t.amount < 0 ? 'neg' : 'pos') + '">' + money(t.amount) + '</td>' + (hasBal ? '<td class="num bal">' + (t.balance == null ? '' : money(t.balance)) + '</td>' : '') + '<td class="act"><button class="mini" type="button" title="Flip the sign of this row" aria-label="Flip sign" data-rowflip="' + t._f + ':' + t._i + '">±</button> <button class="mini" type="button" title="Remove this row" aria-label="Remove row" data-rowdel="' + t._f + ':' + t._i + '">×</button></td></tr>';
+      }
+      h += '</tbody></table>' + (limit < tx.length ? '<div class="more"><button class="linkbtn" type="button" data-showall>Show all ' + tx.length + ' rows</button></div>' : '') + '</div>';
+      var locked = !pro && tx.length > FREE_ROWS;
+      h += '<div class="export"><h3>Download as</h3><div class="formats" role="group" aria-label="Output format">' + FORMATS.map(function (f) { return '<button type="button" data-format="' + f.id + '" aria-pressed="' + (state.format === f.id) + '">' + f.label + (f.sub ? ' <small>' + f.sub + '</small>' : '') + '</button>'; }).join('') + '</div>' + optsHtml() +
+        '<div class="go">' + (locked
+          ? '<button class="btn big" type="button" data-unlock>Unlock all ' + tx.length + ' transactions — ' + PRICE + ' once</button><button class="btn big ghost" type="button" data-download>Download first ' + FREE_ROWS + ' free</button><p class="hint">All ' + tx.length + ' rows are shown above so you can check the result before paying. The free download includes the first ' + FREE_ROWS + '.</p>'
+          : '<button class="btn big" type="button" data-download>Download ' + tx.length + ' transaction' + (tx.length === 1 ? '' : 's') + '</button>' + (pro ? '<span class="probadge">Pro ✓ unlimited</span>' : '<p class="hint">Free for up to ' + FREE_ROWS + ' transactions per conversion.</p>')) + '</div></div>';
+    }
+    h += '<div style="margin-top:16px">' + dropHtml(true) + '</div>';
+    root.innerHTML = h;
+  }
+
+  /* ---------- export ---------- */
+  function download() {
+    var tx = allTxns(), pro = isPro();
+    if (!tx.length) return;
+    var rows = (pro ? tx : tx.slice(0, FREE_ROWS)).map(function (t) { return { date: t.date, description: t.description, memo: t.memo, amount: t.amount, balance: t.balance, ref: t.ref }; });
+    var fmt = FORMATS.filter(function (f) { return f.id === state.format; })[0], o = state.opts, data;
+    if (fmt.id === 'xlsx') data = TS.toXLSX(rows, window.fflate);
+    else if (fmt.id === 'csv') data = '\uFEFF' + TS.toCSV(rows, 'generic', { dateFormat: o.csvDate });
+    else if (fmt.id === 'xero') data = TS.toCSV(rows, 'xero');
+    else if (fmt.id === 'qbocsv') data = TS.toCSV(rows, 'quickbooks', { dateFormat: o.dateFormat });
+    else if (fmt.id === 'ynab') data = TS.toCSV(rows, 'ynab', { dateFormat: o.dateFormat });
+    else if (fmt.id === 'qif') data = TS.toQIF(rows, { acctType: o.acctType, dateFormat: o.dateFormat });
+    else data = TS.toOFX(rows, { kind: fmt.id, acctType: o.acctType, currency: o.currency, acctId: o.acctId, intuBid: o.intuBid });
+    var first = state.files.filter(function (f) { return f.status === 'ok' && f.txns.length; })[0];
+    var base = (first ? first.name.replace(/\.[^.]+$/, '') : 'statement').replace(/[^\w.-]+/g, '-').slice(0, 60);
+    var blob = new Blob([data], { type: fmt.mime }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = base + '-tidy' + (fmt.id === 'xero' ? '-xero' : fmt.id === 'qbocsv' ? '-quickbooks' : fmt.id === 'ynab' ? '-ynab' : '') + '.' + fmt.ext;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    ping('ev', 'export_' + fmt.id + (pro ? '_pro' : tx.length > FREE_ROWS ? '_capped' : '_free'));
+  }
+  function saveOpts() { store('ts_opts', JSON.stringify({ acctType: state.opts.acctType, currency: state.opts.currency, intuBid: state.opts.intuBid, dateFormat: state.opts.dateFormat, csvDate: state.opts.csvDate })); }
+  function fileById(id) { return state.files.filter(function (f) { return f.id === +id; })[0]; }
+
+  /* ---------- events ---------- */
+  root.addEventListener('click', function (e) {
+    var t = e.target, el;
+    if ((el = t.closest('[data-sample]'))) {
+      e.stopPropagation();
+      fetch(BASE + 'assets/sample-statement.pdf').then(function (r) { return r.blob(); }).then(function (b) { addFile(new File([b], 'sample-statement.pdf', { type: 'application/pdf' })); ping('ev', 'sample'); });
+      return;
+    }
+    if ((el = t.closest('[data-remove]'))) { state.files = state.files.filter(function (f) { return f.id !== +el.getAttribute('data-remove'); }); render(); return; }
+    if ((el = t.closest('[data-format]'))) { state.format = el.getAttribute('data-format'); render(); return; }
+    if (t.closest('[data-download]')) { download(); return; }
+    if (t.closest('[data-showall]')) { state.showAll = true; render(); return; }
+    if ((el = t.closest('[data-rowflip]'))) { var p = el.getAttribute('data-rowflip').split(':'), f = fileById(p[0]); f.txns[+p[1]].amount = -f.txns[+p[1]].amount; render(); return; }
+    if ((el = t.closest('[data-rowdel]'))) { p = el.getAttribute('data-rowdel').split(':'); f = fileById(p[0]); f.txns.splice(+p[1], 1); f.txns.forEach(function (x, i) { x._i = i; }); render(); return; }
+    if (t.closest('#ts-drop') && !t.closest('[data-unlock]')) { var inp = $('#ts-input', root); if (inp) inp.click(); }
+  });
+  root.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'ts-drop') { e.preventDefault(); $('#ts-input', root).click(); } });
+  root.addEventListener('change', function (e) {
+    var t = e.target, f;
+    if (t.id === 'ts-input') { Array.prototype.forEach.call(t.files, addFile); t.value = ''; return; }
+    if (t.hasAttribute('data-map')) {
+      var p = t.getAttribute('data-map').split(':'); f = fileById(p[0]);
+      var m = Object.assign({}, f.mapping || f.analysis.mapping); m[p[1]] = +t.value;
+      if (p[1] === 'amount' && +t.value >= 0) { m.debit = -1; m.credit = -1; }
+      if ((p[1] === 'debit' || p[1] === 'credit') && +t.value >= 0) m.amount = -1;
+      f.mapping = m; f.open = true; compute(f); render(); return;
+    }
+    if (t.hasAttribute('data-order')) { f = fileById(t.getAttribute('data-order')); f.dateOrder = t.value; f.open = true; compute(f); render(); return; }
+    if (t.hasAttribute('data-flip')) { f = fileById(t.getAttribute('data-flip')); f.flip = t.checked; f.open = true; compute(f); render(); return; }
+    if (t.hasAttribute('data-opt')) {
+      var k = t.getAttribute('data-opt'), v = t.value;
+      if (k === 'intuBid' && v === 'custom') { v = (window.prompt('Enter the bank ID (INTU.BID) to write into the file:', '') || '3000').replace(/\D/g, '') || '3000'; }
+      if (k === 'currency') v = v.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3) || 'USD';
+      state.opts[k] = v; saveOpts(); if (t.tagName === 'SELECT') render();
+    }
+  });
+  root.addEventListener('toggle', function (e) { var d = e.target; if (d.hasAttribute && d.hasAttribute('data-adj')) { var f = fileById(d.getAttribute('data-adj')); if (f) f.open = d.open; } }, true);
+  ['dragenter', 'dragover'].forEach(function (ev) { root.addEventListener(ev, function (e) { e.preventDefault(); var d = $('#ts-drop', root); if (d) d.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { root.addEventListener(ev, function (e) { e.preventDefault(); var d = $('#ts-drop', root); if (d) d.classList.remove('over'); }); });
+  root.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files) Array.prototype.forEach.call(e.dataTransfer.files, addFile); });
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+  render();
+})();

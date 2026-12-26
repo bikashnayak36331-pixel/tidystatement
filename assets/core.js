@@ -355,7 +355,10 @@
       });
     });
     if (skipped) warnings.push(skipped + ' row' + (skipped > 1 ? 's were' : ' was') + ' skipped (no date or amount).');
-    return { txns: txns, warnings: warnings, dateOrder: order, dateOrderSure: det.sure, decimal: decimal };
+    // check only: a CSV already carries its signs, so count agreement with the balance without changing anything
+    var recon = null, snapshot = txns.map(function (t) { return t.amount; });
+    if (!opts.flip) { recon = reconcile(txns, null); txns.forEach(function (t, i) { t.amount = snapshot[i]; }); if (recon) { var agree = 0, tot = 0; for (var q = 1; q < txns.length; q++) { var pa = txns[q - 1], cu = txns[q]; if (pa.balance == null || cu.balance == null) continue; tot++; if (Math.abs(round2(cu.balance - pa.balance) - cu.amount) < 0.011 || Math.abs(round2(pa.balance - cu.balance) - pa.amount) < 0.011) agree++; } recon = tot ? { matched: agree, total: tot } : null; } }
+    return { txns: txns, warnings: warnings, dateOrder: order, dateOrderSure: det.sure, decimal: decimal, recon: recon };
   }
   function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 

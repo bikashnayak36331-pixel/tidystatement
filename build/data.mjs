@@ -1,0 +1,254 @@
+// Content data for the site generator.
+
+export const FORMATS = {
+  pdf: { name: 'PDF', noun: 'PDF bank statement', about: 'A PDF statement is a picture of a printed page with the text stored inside it. It is easy to read but there are no rows or columns, so spreadsheets and accounting software cannot import it directly.' },
+  csv: { name: 'CSV', noun: 'CSV file', about: 'CSV is a plain text table, one transaction per line. Every bank lays it out differently: some use one signed amount column, others split money in and money out, and date formats vary by country.' },
+  excel: { name: 'Excel', noun: 'Excel spreadsheet', about: 'An Excel workbook (.xlsx) keeps dates and amounts as real dates and numbers, so you can sort, filter, total and pivot without cleaning anything up first.' },
+  ofx: { name: 'OFX', noun: 'OFX file', about: 'OFX (Open Financial Exchange) is the open standard for bank downloads. GnuCash, Microsoft Money, Banktivity, MoneyDance, Xero and many others import it. Each transaction carries a unique ID so re-imports do not create duplicates.' },
+  qfx: { name: 'QFX', noun: 'QFX (Quicken Web Connect) file', about: 'QFX is the Quicken flavour of OFX. It is the same structure with one extra line, the bank ID (INTU.BID), that Quicken checks before it accepts the file.' },
+  qbo: { name: 'QBO', noun: 'QBO (QuickBooks Web Connect) file', about: 'A .qbo file is the Web Connect format QuickBooks Desktop uses for bank feeds. It is OFX plus a bank ID (INTU.BID) that QuickBooks validates on import. QuickBooks Online accepts it too.' },
+  qif: { name: 'QIF', noun: 'QIF file', about: 'QIF (Quicken Interchange Format) is an older, very simple text format. It is still the easiest way into older Quicken versions, Banktivity, GnuCash, MoneyDance and many personal finance apps.' },
+  xero: { name: 'Xero CSV', noun: 'Xero import file', about: 'Xero imports bank statements from a CSV with specific columns: Date, Amount, Payee, Description, Reference and Check Number. Amounts must be signed, with money out as negative.' },
+  'quickbooks-online': { name: 'QuickBooks Online CSV', noun: 'QuickBooks Online import file', about: 'QuickBooks Online accepts a simple three-column CSV: Date, Description and Amount, with money out as a negative number. Extra columns or totals rows make the upload fail.' },
+  ynab: { name: 'YNAB CSV', noun: 'YNAB import file', about: 'YNAB imports a CSV with Date, Payee, Memo, Outflow and Inflow columns. Splitting the amount into outflow and inflow is what trips up most bank exports.' }
+};
+
+// app.js format id for each target
+export const TARGET_ID = { excel: 'xlsx', csv: 'csv', qbo: 'qbo', qfx: 'qfx', ofx: 'ofx', qif: 'qif', xero: 'xero', 'quickbooks-online': 'qbocsv', ynab: 'ynab' };
+
+export const IMPORT_STEPS = {
+  excel: ['Open the downloaded .xlsx file in Excel, Google Sheets, Numbers or LibreOffice.', 'Dates are real dates and amounts are real numbers, so sorting, filtering and SUM work straight away.', 'Money out and money in also have their own columns, which makes pivot tables and reconciliation easier.'],
+  csv: ['Open the .csv in any spreadsheet, or import it into your accounting or budgeting tool.', 'Pick the date format your software expects before downloading (ISO, month-first or day-first).', 'The file is UTF-8 with a header row: Date, Description, Amount, Money out, Money in, Balance, Reference.'],
+  qbo: ['In QuickBooks Desktop choose File → Utilities → Import → Web Connect Files and pick the .qbo file.', 'Choose the existing bank or credit card account to link it to, or create a new one.', 'Open the Bank Feeds Center to review and add the transactions. In QuickBooks Online use Transactions → Bank transactions → Upload from file.'],
+  qfx: ['In Quicken choose File → File Import → Web Connect (.QFX) File and pick the file.', 'Link it to an existing account or create a new one when Quicken asks.', 'Review the downloaded transactions and accept them into the register.'],
+  ofx: ['In your finance app find Import → OFX (GnuCash: File → Import → Import OFX/QFX; Xero: Bank accounts → Manage account → Import a Statement).', 'Pick the .ofx file and match it to the right account.', 'Each transaction has a stable ID, so importing overlapping periods will not double up.'],
+  qif: ['In your finance app choose the QIF import (Quicken: File → File Import → QIF File; GnuCash: File → Import → Import QIF).', 'Select the account the transactions belong to.', 'If dates look wrong after import, re-download with the other date format (MM/DD or DD/MM).'],
+  xero: ['In Xero go to Accounting → Bank accounts, find the account, then Manage account → Import a Statement.', 'Upload the CSV. Xero should match the columns automatically because the header names follow its template.', 'Confirm the mapping and import. The transactions appear on the Reconcile tab.'],
+  'quickbooks-online': ['In QuickBooks Online go to Transactions → Bank transactions.', 'Open the Link account menu and choose Upload from file, then select the CSV.', 'Pick the account, confirm the three columns (Date, Description, Amount) and import.'],
+  ynab: ['Open the account in YNAB and choose File Import (or drag the CSV onto the account).', 'Check the preview: outflows and inflows are already in separate columns.', 'Import, then approve the transactions.']
+};
+
+export const TARGET_BLURB = {
+  excel: 'a clean Excel workbook', csv: 'a tidy CSV', qbo: 'a QuickBooks-ready .qbo Web Connect file', qfx: 'a Quicken-ready .qfx file', ofx: 'a standard OFX file', qif: 'a QIF file',
+  xero: 'a CSV in Xero’s import layout', 'quickbooks-online': 'a three-column CSV for QuickBooks Online', ynab: 'a CSV in YNAB’s layout'
+};
+
+export const COMBOS = {
+  pdf: ['excel', 'csv', 'qbo', 'qfx', 'ofx', 'qif', 'xero', 'quickbooks-online', 'ynab'],
+  csv: ['qbo', 'qfx', 'ofx', 'qif', 'excel', 'xero', 'quickbooks-online', 'ynab'],
+  excel: ['qbo', 'qfx', 'ofx', 'qif', 'csv', 'xero'],
+  qfx: ['qbo', 'csv', 'excel', 'qif'],
+  ofx: ['qbo', 'qfx', 'csv', 'excel', 'qif'],
+  qbo: ['csv', 'excel', 'qfx', 'ofx', 'qif'],
+  qif: ['csv', 'excel', 'qbo', 'ofx', 'qfx']
+};
+
+export const SOURCE_TIPS = {
+  pdf: 'Use the original PDF you downloaded from online banking, not a scan or a photo. Downloaded statements contain real text, which is what makes accurate conversion possible. Password-protected PDFs are fine: you type the password on your own device.',
+  csv: 'Drop the CSV exactly as your bank exported it. Header rows, notes above the table, semicolon or tab separators, split debit and credit columns and European number formats are all detected automatically.',
+  excel: 'Drop the .xlsx your bank or your bookkeeper produced. The first worksheet is read, and the date, description and amount columns are detected from the header row.',
+  ofx: 'Drop the .ofx file from your bank. All statement transactions inside it are read, including cheque numbers and memos.',
+  qfx: 'Drop the .qfx Web Connect file. It is read the same way as OFX, so names, memos and cheque numbers come across.',
+  qbo: 'Drop the .qbo Web Connect file. Useful when you need the same transactions in a spreadsheet, or in software that is not QuickBooks.',
+  qif: 'Drop the .qif file. Old Quicken date styles such as 1/5\'26 are understood.'
+};
+
+export const COUNTRIES = {
+  US: { name: 'United States', currency: 'USD', order: 'MDY', dateEx: '01/31/2026 or just 01/31', cols: '“Deposits and other credits”, “Withdrawals and other debits”, “Checks paid” and a daily ending balance', soft: ['qbo', 'quickbooks-online', 'qfx', 'excel', 'ynab'], softNames: 'QuickBooks, Quicken, YNAB and Excel' },
+  UK: { name: 'United Kingdom', currency: 'GBP', order: 'DMY', dateEx: '31 Jan 2026 or 31/01/2026', cols: '“Paid out”, “Paid in” and “Balance”, with a “Balance brought forward” line at the top', soft: ['xero', 'quickbooks-online', 'excel', 'ofx', 'csv'], softNames: 'Xero, QuickBooks Online, FreeAgent, Sage and Excel' },
+  CA: { name: 'Canada', currency: 'CAD', order: 'MDY', dateEx: 'Jan 31 or 2026-01-31', cols: '“Withdrawals”, “Deposits” and “Balance”', soft: ['qbo', 'quickbooks-online', 'qfx', 'excel', 'xero'], softNames: 'QuickBooks, Quicken, Wave, Xero and Excel' },
+  AU: { name: 'Australia', currency: 'AUD', order: 'DMY', dateEx: '31 Jan 2026 or 31/01/2026', cols: '“Debit”, “Credit” and “Balance”', soft: ['xero', 'quickbooks-online', 'excel', 'ofx', 'qif'], softNames: 'Xero, MYOB, QuickBooks Online and Excel' },
+  NZ: { name: 'New Zealand', currency: 'NZD', order: 'DMY', dateEx: '31 Jan 2026 or 31/01/2026', cols: '“Debit”, “Credit” and “Balance”', soft: ['xero', 'excel', 'ofx', 'qif', 'csv'], softNames: 'Xero, MYOB and Excel' },
+  IN: { name: 'India', currency: 'INR', order: 'DMY', dateEx: '31/01/2026 or 31-Jan-2026', cols: '“Narration”, “Chq./Ref. No.”, “Withdrawal Amt.”, “Deposit Amt.” and “Closing Balance”, often with narrations wrapped over two or three lines', soft: ['excel', 'csv', 'quickbooks-online', 'xero', 'ofx'], softNames: 'Excel, Zoho Books, QuickBooks and Xero' },
+  EU: { name: 'Europe', currency: 'EUR', order: 'DMY', dateEx: '31.01.2026 or 31-01-2026', cols: 'amounts written with a decimal comma such as 1.234,56, and semicolon-separated CSV exports', soft: ['excel', 'csv', 'ofx', 'xero', 'qif'], softNames: 'Excel, Xero, GnuCash and local accounting packages' },
+  SG: { name: 'Singapore', currency: 'SGD', order: 'DMY', dateEx: '31 Jan 2026 or 31/01/2026', cols: '“Withdrawal”, “Deposit” and “Balance”', soft: ['xero', 'quickbooks-online', 'excel', 'csv', 'ofx'], softNames: 'Xero, QuickBooks Online and Excel' },
+  HK: { name: 'Hong Kong', currency: 'HKD', order: 'DMY', dateEx: '31 Jan 2026 or 31/01/2026', cols: '“Withdrawal”, “Deposit” and “Balance”', soft: ['xero', 'quickbooks-online', 'excel', 'csv', 'ofx'], softNames: 'Xero, QuickBooks Online and Excel' },
+  AE: { name: 'United Arab Emirates', currency: 'AED', order: 'DMY', dateEx: '31/01/2026 or 31-Jan-2026', cols: '“Debit”, “Credit” and “Balance”', soft: ['excel', 'xero', 'quickbooks-online', 'csv', 'ofx'], softNames: 'Zoho Books, Xero, QuickBooks Online and Excel' },
+  ZA: { name: 'South Africa', currency: 'ZAR', order: 'DMY', dateEx: '31 Jan 2026 or 2026/01/31', cols: 'amounts with “Cr” and “Dr” markers and a running balance', soft: ['xero', 'excel', 'quickbooks-online', 'ofx', 'csv'], softNames: 'Xero, Sage, QuickBooks Online and Excel' },
+  GL: { name: 'Worldwide', currency: 'USD', order: 'DMY', dateEx: '2026-01-31 or 31 Jan 2026', cols: 'multi-currency amounts, fees in their own column and ISO dates', soft: ['excel', 'csv', 'xero', 'quickbooks-online', 'ofx'], softNames: 'Xero, QuickBooks Online and Excel' }
+};
+
+// [name, country, type]   type: bank | card | neo | cu | fintech
+const B = (list, c) => list.map(x => Array.isArray(x) ? [x[0], c, x[1]] : [x, c, 'bank']);
+export const BANKS = [
+  ...B(['Chase', 'Bank of America', 'Wells Fargo', 'Citibank', 'Capital One', 'U.S. Bank', 'PNC Bank', 'TD Bank', 'Truist', ['American Express', 'card'], ['Discover', 'card'], ['Navy Federal Credit Union', 'cu'], 'USAA', 'Charles Schwab Bank', ['Ally Bank', 'neo'], 'Citizens Bank', 'Fifth Third Bank', 'KeyBank', 'Regions Bank', 'Huntington Bank', 'M&T Bank', 'First Citizens Bank', ['Synchrony', 'card'], ['SoFi', 'neo'], ['Chime', 'neo'], ['Mercury', 'neo'], ['Relay', 'neo'], ['Novo', 'neo'], ['Bluevine', 'neo'], ['Brex', 'card'], ['Apple Card', 'card'], ['Venmo', 'fintech'], ['Cash App', 'fintech'], ['PenFed Credit Union', 'cu'], ['Alliant Credit Union', 'cu']], 'US'),
+  ...B(['Barclays', 'HSBC UK', 'Lloyds Bank', 'NatWest', 'Santander UK', 'Halifax', 'Nationwide Building Society', 'TSB', 'Royal Bank of Scotland', ['Monzo', 'neo'], ['Starling Bank', 'neo'], 'Metro Bank', 'The Co-operative Bank', 'First Direct', ['Tide', 'neo'], 'Virgin Money'], 'UK'),
+  ...B(['RBC Royal Bank', 'TD Canada Trust', 'Scotiabank', 'BMO Bank of Montreal', 'CIBC', 'National Bank of Canada', ['Desjardins', 'cu'], ['Tangerine', 'neo'], ['Simplii Financial', 'neo']], 'CA'),
+  ...B(['Commonwealth Bank', 'Westpac', 'ANZ', 'NAB', 'Macquarie Bank', 'ING Australia', 'Bendigo Bank', 'Suncorp Bank', ['Up Bank', 'neo'], 'Bank of Queensland'], 'AU'),
+  ...B(['ASB Bank', 'BNZ', 'Kiwibank', 'ANZ New Zealand', 'Westpac New Zealand'], 'NZ'),
+  ...B(['State Bank of India', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra Bank', 'Punjab National Bank', 'Bank of Baroda', 'Canara Bank', 'Union Bank of India', 'IDFC FIRST Bank', 'Yes Bank', 'IndusInd Bank', 'Federal Bank', 'Bank of India'], 'IN'),
+  ...B(['Deutsche Bank', 'Commerzbank', 'ING', 'ABN AMRO', 'Rabobank', 'BNP Paribas', 'Santander', 'BBVA', 'CaixaBank', 'UniCredit', ['N26', 'neo'], ['bunq', 'neo'], 'AIB', 'Bank of Ireland', 'Sparkasse'], 'EU'),
+  ...B(['DBS Bank', 'OCBC Bank', 'UOB'], 'SG'),
+  ...B(['HSBC Hong Kong', 'Standard Chartered', 'Hang Seng Bank'], 'HK'),
+  ...B(['Emirates NBD', 'First Abu Dhabi Bank', 'ADCB', 'Mashreq'], 'AE'),
+  ...B(['FNB', 'Standard Bank', 'Absa', 'Nedbank', 'Capitec Bank'], 'ZA'),
+  ...B([['Wise', 'fintech'], ['Revolut', 'neo'], ['PayPal', 'fintech'], ['Payoneer', 'fintech']], 'GL')
+];
+
+export const TYPE_COPY = {
+  bank: n => `${n} gives customers a monthly PDF statement and usually a transaction export from online banking. The PDF is the official record, but it cannot be imported into anything. TidyStatement reads the transaction table out of the PDF, or tidies the export, and hands you a file your software accepts.`,
+  card: n => `${n} statements list purchases as positive amounts and payments or refunds as credits. Accounting software expects the opposite for a credit card account: spending negative, payments positive. Tick “Flip signs” after loading the statement and choose “Credit card” as the account type for QBO, QFX or OFX exports.`,
+  neo: n => `${n} is app-first, so statements are often downloaded from the app as PDF or CSV rather than from a full web banking site. Exports can include extra columns such as fees, categories or notes. TidyStatement keeps the date, description, amount and balance, and ignores the rest.`,
+  cu: n => `${n} statements often combine several shares or accounts (savings, checking, loans) in one PDF, each with its own transaction table. TidyStatement reads every table it finds. Use the × button on rows from accounts you do not need, or export everything and filter in Excel.`,
+  fintech: n => `${n} activity reports are not laid out like a traditional bank statement: they can mix currencies, list fees on separate lines and include transfers between your own balances. Convert the report, check the preview, and remove rows you do not want in your books before exporting.`
+};
+
+export const GUIDES = [
+  {
+    slug: 'qbo-qfx-ofx-qif-difference', title: 'QBO vs QFX vs OFX vs QIF: which bank file do you need?',
+    desc: 'The four bank download formats explained in plain language, which software wants which, and how to get from one to another.',
+    body: `
+<p>Banks and accounting programs talk to each other with four file types that look almost identical from the outside. Picking the wrong one is the most common reason an import fails. Here is what each one is and when to use it.</p>
+<div class="scroll"><table class="cmp"><thead><tr><th>Format</th><th>What it is</th><th>Use it for</th></tr></thead><tbody>
+<tr><td><strong>OFX</strong></td><td>The open standard. A structured file with account details and one block per transaction, each with a unique ID.</td><td>GnuCash, Microsoft Money, Banktivity, MoneyDance, Xero, Wave, FreeAgent</td></tr>
+<tr><td><strong>QFX</strong></td><td>OFX with one extra line: Intuit’s bank ID (<code>INTU.BID</code>). Also called Web Connect for Quicken.</td><td>Quicken for Windows and Mac</td></tr>
+<tr><td><strong>QBO</strong></td><td>The same idea for QuickBooks: OFX plus an <code>INTU.BID</code> that QuickBooks checks.</td><td>QuickBooks Desktop bank feeds, QuickBooks Online uploads</td></tr>
+<tr><td><strong>QIF</strong></td><td>The oldest and simplest: a few lines per transaction (date, amount, payee, memo). No account details, no unique IDs.</td><td>Older Quicken, Banktivity, GnuCash, most hobby budgeting tools</td></tr>
+</tbody></table></div>
+<h2>The two things that go wrong</h2>
+<p><strong>1. The bank ID.</strong> QBO and QFX files carry a number that identifies the bank. QuickBooks and Quicken look that number up in their own list of supported banks. If it is missing or unknown, the import is refused even though the transactions are perfectly valid. A converter has to write a bank ID the program accepts.</p>
+<p><strong>2. Duplicates.</strong> OFX, QFX and QBO give each transaction an ID (<code>FITID</code>). Import the same month twice and the program skips what it has already seen. QIF has no IDs, so importing an overlapping file creates duplicates. If you use QIF, import each period once.</p>
+<h2>Which one should you pick?</h2>
+<ul><li><strong>QuickBooks Desktop:</strong> QBO. It is the only bank file it imports.</li>
+<li><strong>QuickBooks Online:</strong> QBO works, and so does a simple three-column CSV.</li>
+<li><strong>Quicken:</strong> QFX for current versions, QIF for very old ones.</li>
+<li><strong>Xero:</strong> OFX or Xero’s own CSV layout.</li>
+<li><strong>GnuCash, MoneyDance, Banktivity:</strong> OFX first, QIF as a fallback.</li>
+<li><strong>Just want to look at the numbers:</strong> Excel or CSV.</li></ul>
+<h2>Converting between them</h2>
+<p>Because QBO, QFX and OFX share the same skeleton, converting between them is mostly a matter of adding or changing the bank ID and the account block. TidyStatement reads any of the four, plus PDF, CSV and Excel, and writes any of the four. The conversion happens in your browser, so the file is never uploaded.</p>` },
+  {
+    slug: 'import-bank-statement-quickbooks-desktop', title: 'How to import a bank statement into QuickBooks Desktop when the bank only gives you a PDF or CSV',
+    desc: 'QuickBooks Desktop only imports .qbo files. Here is how to turn a PDF or CSV statement into one and bring it into the Bank Feeds Center.',
+    body: `
+<p>QuickBooks Desktop has one way to import bank transactions from a file: a Web Connect file with the extension <code>.qbo</code>. It will not import a PDF, and it will not import a bank CSV. If your bank does not offer a QuickBooks download, or the months you need have dropped out of online banking, you need to convert the statement first.</p>
+<h2>Step 1: get the statement</h2>
+<p>Download the statement PDF from online banking, or export the transactions as CSV if the bank offers it. A CSV is the cleaner source when you have the choice. For PDFs, use the file you downloaded, not a scan.</p>
+<h2>Step 2: convert it to QBO</h2>
+<ol><li>Open the <a href="{BASE}convert/pdf-to-qbo/">PDF to QBO</a> or <a href="{BASE}convert/csv-to-qbo/">CSV to QBO</a> converter and drop the file in.</li>
+<li>Check the preview. Money out should be negative and money in positive. If the statement prints a running balance, look for the “balances check out” badge: it means every row agrees with the balance on the statement.</li>
+<li>Choose QuickBooks (.qbo), pick Bank or Credit card as the account type, and download.</li></ol>
+<h2>Step 3: import into QuickBooks</h2>
+<ol><li>In QuickBooks Desktop choose <strong>File → Utilities → Import → Web Connect Files</strong>.</li>
+<li>Select the .qbo file.</li>
+<li>QuickBooks asks which account the transactions belong to. Pick <strong>Use an existing QuickBooks account</strong> and choose it, or create a new one.</li>
+<li>Open <strong>Banking → Bank Feeds → Bank Feeds Center</strong>, review the transactions and add them to the register.</li></ol>
+<h2>If QuickBooks refuses the file</h2>
+<ul><li><strong>“QuickBooks is unable to verify the Financial Institution information for this download.”</strong> The bank ID inside the file is not one your QuickBooks version recognises. See the <a href="{BASE}guides/quickbooks-unable-to-verify-financial-institution/">fix for this error</a>.</li>
+<li><strong>Nothing new appears.</strong> QuickBooks skips transactions it has already imported, matched by their IDs. Importing the same file twice shows nothing the second time. That is by design.</li>
+<li><strong>The account was linked to a different bank.</strong> In the Chart of Accounts, edit the account and choose <strong>Bank Feed Settings → Deactivate all online services</strong>, then import again.</li></ul>
+<h2>Credit card statements</h2>
+<p>Card statements show purchases as positive numbers. For QuickBooks, charges on a credit card account must be negative and payments positive. Tick <strong>Flip signs</strong> in the converter and set the account type to Credit card before downloading.</p>` },
+  {
+    slug: 'quickbooks-unable-to-verify-financial-institution', title: 'Fix: “QuickBooks is unable to verify the Financial Institution information for this download”',
+    desc: 'Why QuickBooks rejects a .qbo Web Connect file with this message, and four ways to fix it.',
+    body: `
+<p>This message appears when you import a <code>.qbo</code> Web Connect file and QuickBooks Desktop cannot match the bank named inside the file to its own list of supported financial institutions. The transactions in the file are fine. The problem is one line near the top.</p>
+<h2>Why it happens</h2>
+<p>Every .qbo file contains a bank ID:</p>
+<pre><code>&lt;INTU.BID&gt;3000</code></pre>
+<p>On import, QuickBooks looks this number up in a directory of institutions it downloads from Intuit. The import is refused when:</p>
+<ul><li>the ID is missing, which is common in files produced by simple converters or renamed .ofx files;</li>
+<li>the ID belongs to a bank that does not offer Web Connect for QuickBooks;</li>
+<li>your QuickBooks version is out of its supported window, in which case Intuit stops serving bank feeds for it altogether;</li>
+<li>the local copy of the bank directory is out of date.</li></ul>
+<h2>Fix 1: use a file with a bank ID QuickBooks accepts</h2>
+<p>If the file came from a converter, or you renamed an .ofx to .qbo, recreate it with a valid ID. In TidyStatement, load your statement or the rejected .qbo itself with the <a href="{BASE}convert/qbo-to-qfx/">QBO converter</a>, choose QuickBooks (.qbo) as the output and keep the default bank ID. The default is an ID that current QuickBooks versions recognise. If your accountant has given you a specific ID, choose Custom and enter it.</p>
+<h2>Fix 2: refresh the bank directory</h2>
+<p>In QuickBooks Desktop open <strong>Banking → Bank Feeds → Bank Feeds Center</strong>, or run <strong>Help → Update QuickBooks Desktop → Update Now</strong>, then restart and import again. This pulls a fresh list of institutions.</p>
+<h2>Fix 3: check whether your version is still supported</h2>
+<p>Intuit ends bank feed services for each QuickBooks Desktop version roughly three years after release. After that date no .qbo file imports, whatever is inside it. Your options are upgrading, or entering the transactions another way: for example converting the statement to <a href="{BASE}convert/pdf-to-excel/">Excel</a> and using a batch-entry screen if your edition has one.</p>
+<h2>Fix 4: unlink the account and try again</h2>
+<p>If the QuickBooks account was previously connected to a different institution, edit the account in the Chart of Accounts, open <strong>Bank Feed Settings</strong> and deactivate online services. Then import the .qbo and link it afresh.</p>
+<div class="callout"><p><strong>Tip:</strong> the bank ID only tells QuickBooks which institution the file claims to come from. It does not change where the transactions land: you still choose the account yourself during import.</p></div>` },
+  {
+    slug: 'convert-pdf-bank-statement-to-excel-without-uploading', title: 'How to convert a PDF bank statement to Excel without uploading it anywhere',
+    desc: 'Most PDF statement converters send your statement to a server. Here is how to do the conversion on your own computer, and how to check that nothing was sent.',
+    body: `
+<p>A bank statement shows your name, address, account number, balance, salary and every place you spend money. Most online “PDF to Excel” converters work by uploading that file to a server you know nothing about. For a one-off conversion that may be an acceptable risk. For an accountant handling client statements it often is not: it can breach an engagement letter or data-protection rules.</p>
+<p>There are three ways to get a statement into Excel without it leaving your device.</p>
+<h2>Option 1: a converter that runs in the browser</h2>
+<p>A web page can read a file you select and process it entirely on your computer, without sending it anywhere. TidyStatement works this way: the PDF is opened by code running in your browser tab, the transaction rows are picked out, and the Excel file is built in memory and saved to your downloads folder.</p>
+<ol><li>Open the <a href="{BASE}convert/pdf-to-excel/">PDF to Excel converter</a>.</li><li>Drop the statement PDF onto the page.</li><li>Check the preview table, then download the .xlsx.</li></ol>
+<h3>How to check that nothing is uploaded</h3>
+<p>You do not have to take anyone’s word for it:</p>
+<ul><li><strong>Go offline.</strong> Load the page, then switch off Wi-Fi or unplug the network cable. Drop your statement in. It still converts, because the work happens on your machine.</li>
+<li><strong>Watch the network tab.</strong> Press F12, open the Network tab, then drop the file. You will see no request carrying your statement.</li></ul>
+<h2>Option 2: Excel’s own PDF import</h2>
+<p>Recent versions of Excel for Windows include <strong>Data → Get Data → From File → From PDF</strong>. It detects tables on each page and loads them through Power Query. It is local and free, but it treats each page as a separate table, splits multi-line descriptions into extra rows and leaves amounts as text when they carry currency symbols or trailing minus signs. Expect clean-up work on every statement.</p>
+<h2>Option 3: copy and paste</h2>
+<p>For a single page you can select the table in a PDF reader and paste it into Excel, then use <strong>Data → Text to Columns</strong>. It breaks down quickly on statements longer than a page.</p>
+<h2>What about scanned statements?</h2>
+<p>A scan is a photograph: there is no text inside the PDF to read. It needs OCR first. If you have online banking access, download the statement again as a PDF instead. Downloaded statements contain real text and convert accurately.</p>
+<h2>Check the result</h2>
+<p>Whatever tool you use, compare the totals with the statement. When a statement prints a running balance, TidyStatement checks every row against it and shows a “balances check out” badge when each amount agrees.</p>` },
+  {
+    slug: 'import-csv-bank-statement-into-xero', title: 'How to import a bank statement into Xero from CSV or PDF',
+    desc: 'The exact CSV layout Xero expects, the three mistakes that make an import fail, and a quick way to produce the file from any statement.',
+    body: `
+<p>When a bank feed is missing, broken, or does not go back far enough, Xero lets you import a statement file manually. It accepts OFX, QIF and CSV. CSV is the most common and the most likely to go wrong, because Xero is strict about the layout.</p>
+<h2>The layout Xero expects</h2>
+<div class="scroll"><table class="cmp"><thead><tr><th>Column</th><th>Required?</th><th>Notes</th></tr></thead><tbody>
+<tr><td>Date</td><td>Yes</td><td>Must match your organisation’s date style, day-first in most Xero regions</td></tr>
+<tr><td>Amount</td><td>Yes</td><td>One signed column. Money out is negative, money in positive</td></tr>
+<tr><td>Payee</td><td>No</td><td>Who the money went to or came from</td></tr>
+<tr><td>Description</td><td>No</td><td>Extra detail</td></tr>
+<tr><td>Reference</td><td>No</td><td>Invoice or payment reference</td></tr>
+<tr><td>Check Number</td><td>No</td><td>Cheque number where relevant</td></tr>
+</tbody></table></div>
+<h2>Three things that break the import</h2>
+<ol><li><strong>Separate debit and credit columns.</strong> Many banks export “Paid out” and “Paid in”. Xero needs a single signed amount.</li>
+<li><strong>Extra lines.</strong> Account details above the header, or a totals row at the bottom, stop the import or create junk transactions.</li>
+<li><strong>Amounts stored as text.</strong> Currency symbols, thousands separators and “CR”/“DR” markers make Xero reject the column.</li></ol>
+<h2>The quick way</h2>
+<ol><li>Open the <a href="{BASE}convert/csv-to-xero/">CSV to Xero</a> converter (or <a href="{BASE}convert/pdf-to-xero/">PDF to Xero</a> if you only have the PDF statement).</li>
+<li>Drop the file in. Split columns are merged into one signed amount, extra lines are skipped and number formats are normalised.</li>
+<li>Choose Xero and download.</li></ol>
+<h2>Importing into Xero</h2>
+<ol><li>Go to <strong>Accounting → Bank accounts</strong>.</li>
+<li>On the account choose <strong>Manage account → Import a Statement</strong>.</li>
+<li>Upload the CSV, check that each column is mapped, and import.</li>
+<li>The lines appear on the <strong>Reconcile</strong> tab.</li></ol>
+<h2>Avoiding duplicates</h2>
+<p>CSV lines have no unique ID, so Xero cannot tell that a line was imported before. Import each date range once. If you need to import overlapping periods, use <a href="{BASE}convert/csv-to-ofx/">OFX</a> instead: OFX transactions carry IDs and Xero skips ones it has already seen.</p>` },
+  {
+    slug: 'credit-card-statement-to-quickbooks', title: 'How to get a credit card statement into QuickBooks or Xero with the signs the right way round',
+    desc: 'Credit card statements show spending as positive numbers. Accounting software wants the opposite. Here is how to convert a card statement correctly.',
+    body: `
+<p>Importing a credit card statement is the same job as importing a bank statement, with one trap: the signs. Get them wrong and every purchase shows up as money received.</p>
+<h2>Why the signs are backwards</h2>
+<p>A card statement is written from the lender’s point of view. A purchase increases what you owe, so it is printed as a positive number. A payment or refund reduces what you owe, so it is printed with a minus sign or marked “CR”.</p>
+<p>Bank files (QBO, QFX, OFX) and accounting imports are written from the account holder’s point of view. Money leaving is negative. On a credit card account that means <strong>purchases must be negative and payments positive</strong>.</p>
+<h2>Converting a card statement</h2>
+<ol><li>Open the <a href="{BASE}convert/pdf-to-qbo/">PDF to QBO</a> converter (or the one for your target format) and drop in the card statement.</li>
+<li>Look at the preview. If purchases are shown in green as positive amounts, open <strong>Adjust</strong> and tick <strong>Flip signs</strong>. Purchases turn red and negative, payments turn green.</li>
+<li>For QBO, QFX or OFX set <strong>Account type</strong> to <strong>Credit card</strong>. This writes the file with a credit card account block, which QuickBooks and Quicken need in order to offer your card accounts during import.</li>
+<li>Download and import as usual.</li></ol>
+<h2>Statements with two dates</h2>
+<p>Card statements usually list a transaction date and a posting date for each line. TidyStatement uses the first date on the line, normally the transaction date, and ignores the second.</p>
+<h2>Foreign currency lines</h2>
+<p>A purchase abroad often takes two lines: the purchase in your currency, then a line of detail with the foreign amount and exchange rate. The detail line has no date of its own, so it is not turned into a second transaction. If a fee is charged as its own dated line with its own amount, it is kept as a separate transaction, which is what your books need.</p>
+<h2>Check the total</h2>
+<p>Add up the converted purchases and compare with the “purchases” total on the statement summary. Do the same for payments and credits. Two matching totals mean the conversion is complete.</p>` },
+  {
+    slug: 'clean-up-bank-csv-for-accounting-software', title: 'Why your bank CSV will not import, and how to fix it',
+    desc: 'Seven reasons accounting software rejects a bank CSV export, with the fix for each.',
+    body: `
+<p>“Export to CSV” sounds universal, but every bank writes the file its own way and every accounting package expects something different. These are the seven problems behind nearly every failed import.</p>
+<h2>1. Lines above the header</h2>
+<p>Many exports start with the account name, number and date range before the column headings. Importers expect the headings on line one. <em>Fix:</em> delete everything above the header row.</p>
+<h2>2. Separate money-in and money-out columns</h2>
+<p>“Debit” and “Credit”, “Paid out” and “Paid in”, “Withdrawal” and “Deposit”. Most importers want a single amount where money out is negative. <em>Fix:</em> add a column with <code>=credit − debit</code>.</p>
+<h2>3. One amount column with a separate DR/CR marker</h2>
+<p>All amounts are positive and a second column says “DR” or “CR”. <em>Fix:</em> multiply by −1 where the marker says debit.</p>
+<h2>4. The wrong date order</h2>
+<p>03/04/2026 is 4 March in the United States and 3 April almost everywhere else. If your software and your bank disagree, half the dates fail and the other half import wrongly without warning. <em>Fix:</em> convert to the format your software is set to, or to the unambiguous 2026-04-03.</p>
+<h2>5. Amounts that are really text</h2>
+<p>Currency symbols, spaces as thousands separators, brackets for negatives, trailing minus signs and decimal commas such as 1.234,56 all stop a column being read as numbers. <em>Fix:</em> strip symbols and convert to plain <code>-1234.56</code>.</p>
+<h2>6. Semicolons instead of commas</h2>
+<p>In countries that use a decimal comma, CSV files are usually separated by semicolons. Software expecting commas sees one giant column. <em>Fix:</em> re-save with comma separators after fixing the decimal commas.</p>
+<h2>7. Totals and blank rows at the bottom</h2>
+<p>A closing balance or totals line becomes a bogus transaction, or stops the import. <em>Fix:</em> delete it.</p>
+<h2>Doing all seven at once</h2>
+<p>TidyStatement handles each of these automatically. Drop the CSV exactly as the bank exported it and it finds the header row, works out which columns are which, merges split amounts, applies DR/CR markers, detects the date order and the number format, and skips non-transaction lines. Then pick the layout you need: <a href="{BASE}convert/csv-to-quickbooks-online/">QuickBooks Online</a>, <a href="{BASE}convert/csv-to-xero/">Xero</a>, <a href="{BASE}convert/csv-to-ynab/">YNAB</a>, <a href="{BASE}convert/csv-to-qbo/">QBO</a>, <a href="{BASE}convert/csv-to-ofx/">OFX</a> or a clean <a href="{BASE}convert/csv-to-excel/">Excel</a> file. The file never leaves your computer.</p>` }
+];

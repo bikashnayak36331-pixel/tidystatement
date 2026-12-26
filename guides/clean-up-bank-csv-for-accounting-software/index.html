@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why your bank CSV will not import, and how to fix it | TidyStatement</title>
+<meta name="description" content="Seven reasons accounting software rejects a bank CSV export, with the fix for each.">
+<link rel="canonical" href="https://bikashnayak36331-pixel.github.io/tidystatement/guides/clean-up-bank-csv-for-accounting-software/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TidyStatement">
+<meta property="og:title" content="Why your bank CSV will not import, and how to fix it | TidyStatement">
+<meta property="og:description" content="Seven reasons accounting software rejects a bank CSV export, with the fix for each.">
+<meta property="og:url" content="https://bikashnayak36331-pixel.github.io/tidystatement/guides/clean-up-bank-csv-for-accounting-software/">
+<meta property="og:image" content="https://bikashnayak36331-pixel.github.io/tidystatement/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c7a63">
+<link rel="icon" href="/tidystatement/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/tidystatement/assets/style.css?v=1798300758">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bikashnayak36331-pixel.github.io/tidystatement/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/"},{"@type":"ListItem","position":3,"name":"Why your bank CSV will not import, and how to fix it","item":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/clean-up-bank-csv-for-accounting-software/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Why your bank CSV will not import, and how to fix it","description":"Seven reasons accounting software rejects a bank CSV export, with the fix for each.","datePublished":"2026-12-26","dateModified":"2026-12-26","author":{"@type":"Organization","name":"TidyStatement"},"publisher":{"@type":"Organization","name":"TidyStatement"},"mainEntityOfPage":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/clean-up-bank-csv-for-accounting-software/"}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="logo" href="/tidystatement/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0c7a63"/><path d="M9 10h14M9 16h14M9 22h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M20.5 22.2l2 2 3.6-4.2" stroke="#9be3cf" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TidyStatement</span></a>
+<nav class="nav" aria-label="Main">
+<a class="hide-xs" href="/tidystatement/convert/">Converters</a>
+<a class="hide-sm" href="/tidystatement/banks/">Banks</a>
+<a class="hide-sm" href="/tidystatement/guides/">Guides</a>
+<a href="/tidystatement/pricing/">Pricing</a>
+<a class="btn small" href="/tidystatement/pricing/" data-unlock>Unlock Pro</a>
+</nav></div></header>
+<main id="main">
+<div class="wrap"><article class="prose"><section class="hero" style="padding-bottom:0"><nav class="crumbs" aria-label="Breadcrumb"><a href="/tidystatement/">Home</a> › <a href="/tidystatement/guides/">Guides</a> › Guide</nav><h1>Why your bank CSV will not import, and how to fix it</h1><p class="lead">Seven reasons accounting software rejects a bank CSV export, with the fix for each.</p></section>
+<p>“Export to CSV” sounds universal, but every bank writes the file its own way and every accounting package expects something different. These are the seven problems behind nearly every failed import.</p>
+<h2>1. Lines above the header</h2>
+<p>Many exports start with the account name, number and date range before the column headings. Importers expect the headings on line one. <em>Fix:</em> delete everything above the header row.</p>
+<h2>2. Separate money-in and money-out columns</h2>
+<p>“Debit” and “Credit”, “Paid out” and “Paid in”, “Withdrawal” and “Deposit”. Most importers want a single amount where money out is negative. <em>Fix:</em> add a column with <code>=credit − debit</code>.</p>
+<h2>3. One amount column with a separate DR/CR marker</h2>
+<p>All amounts are positive and a second column says “DR” or “CR”. <em>Fix:</em> multiply by −1 where the marker says debit.</p>
+<h2>4. The wrong date order</h2>
+<p>03/04/2026 is 4 March in the United States and 3 April almost everywhere else. If your software and your bank disagree, half the dates fail and the other half import wrongly without warning. <em>Fix:</em> convert to the format your software is set to, or to the unambiguous 2026-04-03.</p>
+<h2>5. Amounts that are really text</h2>
+<p>Currency symbols, spaces as thousands separators, brackets for negatives, trailing minus signs and decimal commas such as 1.234,56 all stop a column being read as numbers. <em>Fix:</em> strip symbols and convert to plain <code>-1234.56</code>.</p>
+<h2>6. Semicolons instead of commas</h2>
+<p>In countries that use a decimal comma, CSV files are usually separated by semicolons. Software expecting commas sees one giant column. <em>Fix:</em> re-save with comma separators after fixing the decimal commas.</p>
+<h2>7. Totals and blank rows at the bottom</h2>
+<p>A closing balance or totals line becomes a bogus transaction, or stops the import. <em>Fix:</em> delete it.</p>
+<h2>Doing all seven at once</h2>
+<p>TidyStatement handles each of these automatically. Drop the CSV exactly as the bank exported it and it finds the header row, works out which columns are which, merges split amounts, applies DR/CR markers, detects the date order and the number format, and skips non-transaction lines. Then pick the layout you need: <a href="/tidystatement/convert/csv-to-quickbooks-online/">QuickBooks Online</a>, <a href="/tidystatement/convert/csv-to-xero/">Xero</a>, <a href="/tidystatement/convert/csv-to-ynab/">YNAB</a>, <a href="/tidystatement/convert/csv-to-qbo/">QBO</a>, <a href="/tidystatement/convert/csv-to-ofx/">OFX</a> or a clean <a href="/tidystatement/convert/csv-to-excel/">Excel</a> file. The file never leaves your computer.</p>
+<div class="callout"><p><strong>Convert a statement now.</strong> <a href="/tidystatement/">Open the converter</a>, drop in a PDF, CSV or Excel statement and download the format you need. It runs in your browser and nothing is uploaded.</p></div>
+<h2>More guides</h2><ul><li><a href="/tidystatement/guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF: which bank file do you need?</a></li><li><a href="/tidystatement/guides/import-bank-statement-quickbooks-desktop/">How to import a bank statement into QuickBooks Desktop when the bank only gives you a PDF or CSV</a></li><li><a href="/tidystatement/guides/quickbooks-unable-to-verify-financial-institution/">Fix: “QuickBooks is unable to verify the Financial Institution information for this download”</a></li><li><a href="/tidystatement/guides/convert-pdf-bank-statement-to-excel-without-uploading/">How to convert a PDF bank statement to Excel without uploading it anywhere</a></li><li><a href="/tidystatement/guides/import-csv-bank-statement-into-xero/">How to import a bank statement into Xero from CSV or PDF</a></li><li><a href="/tidystatement/guides/credit-card-statement-to-quickbooks/">How to get a credit card statement into QuickBooks or Xero with the signs the right way round</a></li></ul></article></div>
+</main>
+<footer class="foot"><div class="wrap">
+<div class="cols">
+<div><h4>Convert</h4><ul>
+<li><a href="/tidystatement/convert/pdf-to-excel/">PDF to Excel</a></li><li><a href="/tidystatement/convert/pdf-to-csv/">PDF to CSV</a></li><li><a href="/tidystatement/convert/pdf-to-qbo/">PDF to QBO</a></li><li><a href="/tidystatement/convert/csv-to-qbo/">CSV to QBO</a></li><li><a href="/tidystatement/convert/csv-to-ofx/">CSV to OFX</a></li><li><a href="/tidystatement/convert/">All converters</a></li></ul></div>
+<div><h4>For your software</h4><ul>
+<li><a href="/tidystatement/convert/pdf-to-quickbooks-online/">QuickBooks Online</a></li><li><a href="/tidystatement/convert/pdf-to-qbo/">QuickBooks Desktop</a></li><li><a href="/tidystatement/convert/pdf-to-xero/">Xero</a></li><li><a href="/tidystatement/convert/pdf-to-qfx/">Quicken</a></li><li><a href="/tidystatement/convert/pdf-to-ynab/">YNAB</a></li></ul></div>
+<div><h4>Learn</h4><ul>
+<li><a href="/tidystatement/guides/">Guides</a></li><li><a href="/tidystatement/banks/">Supported banks</a></li><li><a href="/tidystatement/guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a></li></ul></div>
+<div><h4>TidyStatement</h4><ul>
+<li><a href="/tidystatement/pricing/">Pricing</a></li><li><a href="/tidystatement/contact/">Contact</a></li><li><a href="/tidystatement/privacy/">Privacy</a></li><li><a href="/tidystatement/terms/">Terms</a></li></ul></div>
+</div>
+<p class="legal">© 2026 TidyStatement. Statements are converted in your browser and never uploaded. TidyStatement is an independent tool and is not affiliated with, endorsed by or sponsored by any bank or software company named on this site. All trademarks belong to their owners.</p>
+</div></footer>
+
+<script src="/tidystatement/assets/app.js?v=1798300758"></script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix: “QuickBooks is unable to verify the Financial Institution information for this download” | TidyStatement</title>
+<meta name="description" content="Why QuickBooks rejects a .qbo Web Connect file with this message, and four ways to fix it.">
+<link rel="canonical" href="https://bikashnayak36331-pixel.github.io/tidystatement/guides/quickbooks-unable-to-verify-financial-institution/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TidyStatement">
+<meta property="og:title" content="Fix: “QuickBooks is unable to verify the Financial Institution information for this download” | TidyStatement">
+<meta property="og:description" content="Why QuickBooks rejects a .qbo Web Connect file with this message, and four ways to fix it.">
+<meta property="og:url" content="https://bikashnayak36331-pixel.github.io/tidystatement/guides/quickbooks-unable-to-verify-financial-institution/">
+<meta property="og:image" content="https://bikashnayak36331-pixel.github.io/tidystatement/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c7a63">
+<link rel="icon" href="/tidystatement/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/tidystatement/assets/style.css?v=1798300758">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bikashnayak36331-pixel.github.io/tidystatement/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/"},{"@type":"ListItem","position":3,"name":"Fix: “QuickBooks is unable to verify the Financial Institution information for this download”","item":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/quickbooks-unable-to-verify-financial-institution/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Fix: “QuickBooks is unable to verify the Financial Institution information for this download”","description":"Why QuickBooks rejects a .qbo Web Connect file with this message, and four ways to fix it.","datePublished":"2026-12-26","dateModified":"2026-12-26","author":{"@type":"Organization","name":"TidyStatement"},"publisher":{"@type":"Organization","name":"TidyStatement"},"mainEntityOfPage":"https://bikashnayak36331-pixel.github.io/tidystatement/guides/quickbooks-unable-to-verify-financial-institution/"}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="logo" href="/tidystatement/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0c7a63"/><path d="M9 10h14M9 16h14M9 22h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M20.5 22.2l2 2 3.6-4.2" stroke="#9be3cf" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TidyStatement</span></a>
+<nav class="nav" aria-label="Main">
+<a class="hide-xs" href="/tidystatement/convert/">Converters</a>
+<a class="hide-sm" href="/tidystatement/banks/">Banks</a>
+<a class="hide-sm" href="/tidystatement/guides/">Guides</a>
+<a href="/tidystatement/pricing/">Pricing</a>
+<a class="btn small" href="/tidystatement/pricing/" data-unlock>Unlock Pro</a>
+</nav></div></header>
+<main id="main">
+<div class="wrap"><article class="prose"><section class="hero" style="padding-bottom:0"><nav class="crumbs" aria-label="Breadcrumb"><a href="/tidystatement/">Home</a> › <a href="/tidystatement/guides/">Guides</a> › Guide</nav><h1>Fix: “QuickBooks is unable to verify the Financial Institution information for this download”</h1><p class="lead">Why QuickBooks rejects a .qbo Web Connect file with this message, and four ways to fix it.</p></section>
+<p>This message appears when you import a <code>.qbo</code> Web Connect file and QuickBooks Desktop cannot match the bank named inside the file to its own list of supported financial institutions. The transactions in the file are fine. The problem is one line near the top.</p>
+<h2>Why it happens</h2>
+<p>Every .qbo file contains a bank ID:</p>
+<pre><code>&lt;INTU.BID&gt;3000</code></pre>
+<p>On import, QuickBooks looks this number up in a directory of institutions it downloads from Intuit. The import is refused when:</p>
+<ul><li>the ID is missing, which is common in files produced by simple converters or renamed .ofx files;</li>
+<li>the ID belongs to a bank that does not offer Web Connect for QuickBooks;</li>
+<li>your QuickBooks version is out of its supported window, in which case Intuit stops serving bank feeds for it altogether;</li>
+<li>the local copy of the bank directory is out of date.</li></ul>
+<h2>Fix 1: use a file with a bank ID QuickBooks accepts</h2>
+<p>If the file came from a converter, or you renamed an .ofx to .qbo, recreate it with a valid ID. In TidyStatement, load your statement or the rejected .qbo itself with the <a href="/tidystatement/convert/qbo-to-qfx/">QBO converter</a>, choose QuickBooks (.qbo) as the output and keep the default bank ID. The default is an ID that current QuickBooks versions recognise. If your accountant has given you a specific ID, choose Custom and enter it.</p>
+<h2>Fix 2: refresh the bank directory</h2>
+<p>In QuickBooks Desktop open <strong>Banking → Bank Feeds → Bank Feeds Center</strong>, or run <strong>Help → Update QuickBooks Desktop → Update Now</strong>, then restart and import again. This pulls a fresh list of institutions.</p>
+<h2>Fix 3: check whether your version is still supported</h2>
+<p>Intuit ends bank feed services for each QuickBooks Desktop version roughly three years after release. After that date no .qbo file imports, whatever is inside it. Your options are upgrading, or entering the transactions another way: for example converting the statement to <a href="/tidystatement/convert/pdf-to-excel/">Excel</a> and using a batch-entry screen if your edition has one.</p>
+<h2>Fix 4: unlink the account and try again</h2>
+<p>If the QuickBooks account was previously connected to a different institution, edit the account in the Chart of Accounts, open <strong>Bank Feed Settings</strong> and deactivate online services. Then import the .qbo and link it afresh.</p>
+<div class="callout"><p><strong>Tip:</strong> the bank ID only tells QuickBooks which institution the file claims to come from. It does not change where the transactions land: you still choose the account yourself during import.</p></div>
+<div class="callout"><p><strong>Convert a statement now.</strong> <a href="/tidystatement/">Open the converter</a>, drop in a PDF, CSV or Excel statement and download the format you need. It runs in your browser and nothing is uploaded.</p></div>
+<h2>More guides</h2><ul><li><a href="/tidystatement/guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF: which bank file do you need?</a></li><li><a href="/tidystatement/guides/import-bank-statement-quickbooks-desktop/">How to import a bank statement into QuickBooks Desktop when the bank only gives you a PDF or CSV</a></li><li><a href="/tidystatement/guides/convert-pdf-bank-statement-to-excel-without-uploading/">How to convert a PDF bank statement to Excel without uploading it anywhere</a></li><li><a href="/tidystatement/guides/import-csv-bank-statement-into-xero/">How to import a bank statement into Xero from CSV or PDF</a></li><li><a href="/tidystatement/guides/credit-card-statement-to-quickbooks/">How to get a credit card statement into QuickBooks or Xero with the signs the right way round</a></li><li><a href="/tidystatement/guides/clean-up-bank-csv-for-accounting-software/">Why your bank CSV will not import, and how to fix it</a></li></ul></article></div>
+</main>
+<footer class="foot"><div class="wrap">
+<div class="cols">
+<div><h4>Convert</h4><ul>
+<li><a href="/tidystatement/convert/pdf-to-excel/">PDF to Excel</a></li><li><a href="/tidystatement/convert/pdf-to-csv/">PDF to CSV</a></li><li><a href="/tidystatement/convert/pdf-to-qbo/">PDF to QBO</a></li><li><a href="/tidystatement/convert/csv-to-qbo/">CSV to QBO</a></li><li><a href="/tidystatement/convert/csv-to-ofx/">CSV to OFX</a></li><li><a href="/tidystatement/convert/">All converters</a></li></ul></div>
+<div><h4>For your software</h4><ul>
+<li><a href="/tidystatement/convert/pdf-to-quickbooks-online/">QuickBooks Online</a></li><li><a href="/tidystatement/convert/pdf-to-qbo/">QuickBooks Desktop</a></li><li><a href="/tidystatement/convert/pdf-to-xero/">Xero</a></li><li><a href="/tidystatement/convert/pdf-to-qfx/">Quicken</a></li><li><a href="/tidystatement/convert/pdf-to-ynab/">YNAB</a></li></ul></div>
+<div><h4>Learn</h4><ul>
+<li><a href="/tidystatement/guides/">Guides</a></li><li><a href="/tidystatement/banks/">Supported banks</a></li><li><a href="/tidystatement/guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a></li></ul></div>
+<div><h4>TidyStatement</h4><ul>
+<li><a href="/tidystatement/pricing/">Pricing</a></li><li><a href="/tidystatement/contact/">Contact</a></li><li><a href="/tidystatement/privacy/">Privacy</a></li><li><a href="/tidystatement/terms/">Terms</a></li></ul></div>
+</div>
+<p class="legal">© 2026 TidyStatement. Statements are converted in your browser and never uploaded. TidyStatement is an independent tool and is not affiliated with, endorsed by or sponsored by any bank or software company named on this site. All trademarks belong to their owners.</p>
+</div></footer>
+
+<script src="/tidystatement/assets/app.js?v=1798300758"></script>
+</body>
+</html>

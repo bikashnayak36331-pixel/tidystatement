@@ -1,0 +1,401 @@
+// Static site generator. Run: node build/build.mjs   Writes HTML into the repository root.
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { FORMATS, TARGET_ID, IMPORT_STEPS, TARGET_BLURB, COMBOS, SOURCE_TIPS, COUNTRIES, BANKS, TYPE_COPY, GUIDES } from './data.mjs';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SITE = 'https://bikashnayak36331-pixel.github.io/tidystatement/';
+const BASE = '/tidystatement/';
+const V = process.env.TS_VERSION || String(Date.now()).slice(0, 10);
+const TODAY = new Date().toISOString().slice(0, 10);
+const INDEXNOW_KEY = '7c1f4e9ab2d84f0c9e3a5b6d8f102c47';
+const urls = [];
+
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const slugify = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0c7a63"/><path d="M9 10h14M9 16h14M9 22h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M20.5 22.2l2 2 3.6-4.2" stroke="#9be3cf" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function write(rel, html) {
+  const file = path.join(ROOT, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, html);
+}
+
+function layout({ rel, title, desc, body, jsonld = [], noindex = false, tool = false, priority = '0.6' }) {
+  const urlPath = rel.replace(/index\.html$/, '');
+  const canonical = SITE + urlPath;
+  if (!noindex && rel !== '404.html') urls.push({ loc: canonical, priority });
+  const ld = jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j)}</script>`).join('\n');
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${canonical}">`}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TidyStatement">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${canonical}">
+<meta property="og:image" content="${SITE}assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c7a63">
+<link rel="icon" href="${BASE}assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="${BASE}assets/style.css?v=${V}">
+${ld}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="logo" href="${BASE}">${LOGO}<span>TidyStatement</span></a>
+<nav class="nav" aria-label="Main">
+<a class="hide-xs" href="${BASE}convert/">Converters</a>
+<a class="hide-sm" href="${BASE}banks/">Banks</a>
+<a class="hide-sm" href="${BASE}guides/">Guides</a>
+<a href="${BASE}pricing/">Pricing</a>
+<a class="btn small" href="${BASE}pricing/" data-unlock>Unlock Pro</a>
+</nav></div></header>
+<main id="main">
+${body}
+</main>
+<footer class="foot"><div class="wrap">
+<div class="cols">
+<div><h4>Convert</h4><ul>
+<li><a href="${BASE}convert/pdf-to-excel/">PDF to Excel</a></li><li><a href="${BASE}convert/pdf-to-csv/">PDF to CSV</a></li><li><a href="${BASE}convert/pdf-to-qbo/">PDF to QBO</a></li><li><a href="${BASE}convert/csv-to-qbo/">CSV to QBO</a></li><li><a href="${BASE}convert/csv-to-ofx/">CSV to OFX</a></li><li><a href="${BASE}convert/">All converters</a></li></ul></div>
+<div><h4>For your software</h4><ul>
+<li><a href="${BASE}convert/pdf-to-quickbooks-online/">QuickBooks Online</a></li><li><a href="${BASE}convert/pdf-to-qbo/">QuickBooks Desktop</a></li><li><a href="${BASE}convert/pdf-to-xero/">Xero</a></li><li><a href="${BASE}convert/pdf-to-qfx/">Quicken</a></li><li><a href="${BASE}convert/pdf-to-ynab/">YNAB</a></li></ul></div>
+<div><h4>Learn</h4><ul>
+<li><a href="${BASE}guides/">Guides</a></li><li><a href="${BASE}banks/">Supported banks</a></li><li><a href="${BASE}guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a></li></ul></div>
+<div><h4>TidyStatement</h4><ul>
+<li><a href="${BASE}pricing/">Pricing</a></li><li><a href="${BASE}contact/">Contact</a></li><li><a href="${BASE}privacy/">Privacy</a></li><li><a href="${BASE}terms/">Terms</a></li></ul></div>
+</div>
+<p class="legal">© ${new Date().getFullYear()} TidyStatement. Statements are converted in your browser and never uploaded. TidyStatement is an independent tool and is not affiliated with, endorsed by or sponsored by any bank or software company named on this site. All trademarks belong to their owners.</p>
+</div></footer>
+${tool ? `<script src="${BASE}assets/vendor/fflate.min.js?v=${V}"></script>\n<script src="${BASE}assets/core.js?v=${V}"></script>` : ''}
+<script src="${BASE}assets/app.js?v=${V}"></script>
+</body>
+</html>
+`;
+}
+
+const toolBlock = ({ to = 'xlsx', order = '', currency = '' } = {}) =>
+  `<div class="tool"><div id="ts-app" data-to="${to}"${order ? ` data-order="${order}"` : ''}${currency ? ` data-currency="${currency}"` : ''}><noscript><p>TidyStatement converts files inside your browser, so it needs JavaScript switched on.</p></noscript></div></div>`;
+const ticks = '<ul class="ticks"><li>Runs in your browser</li><li>Nothing is uploaded</li><li>No account needed</li><li>Free for small statements</li></ul>';
+const crumbs = items => `<nav class="crumbs" aria-label="Breadcrumb">${items.map((c, i) => i < items.length - 1 ? `<a href="${BASE}${c[1]}">${esc(c[0])}</a> › ` : esc(c[0])).join('')}</nav>`;
+const crumbLd = items => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], item: SITE + c[1] })) });
+const faqHtml = faqs => `<div class="faq">${faqs.map(f => `<details><summary>${esc(f[0])}</summary><p>${f[1]}</p></details>`).join('')}</div>`;
+const faqLd = faqs => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(f => ({ '@type': 'Question', name: f[0], acceptedAnswer: { '@type': 'Answer', text: f[1].replace(/<[^>]+>/g, '') } })) });
+const steps = list => `<ol class="steps">${list.map(s => `<li>${s}</li>`).join('')}</ol>`;
+const comboSlug = (from, to) => `${from}-to-${to}`;
+const comboName = (from, to) => `${FORMATS[from].name} to ${FORMATS[to].name}`;
+
+const COMMON_FAQ = [
+  ['Is my bank statement uploaded to a server?', 'No. The file is opened by code running inside your browser tab and converted on your own device. You can load the page, disconnect from the internet and it still works. The only things this site sends are an anonymous page count and, if you buy Pro, a licence check.'],
+  ['Does it work with scanned or photographed statements?', 'Not yet. A scan is an image with no text inside it. Use the PDF you download from online banking instead: those contain real text and convert accurately.'],
+  ['What does the free version include?', 'Everything, for statements of up to 20 transactions. Longer statements are shown in full on screen so you can check the result, and the free download contains the first 20 rows. Pro removes the limit for a one-time payment of $19.'],
+  ['Can I convert several statements at once?', 'Yes. Drop several files together and they are combined into one list in the order you added them, ready to download as a single file.'],
+  ['My PDF is password-protected. Will it work?', 'Yes. You are asked for the password and it is used on your device only to open the file.']
+];
+
+/* ---------- home ---------- */
+function home() {
+  const faqs = [...COMMON_FAQ,
+    ['Which formats can it read and write?', 'It reads PDF, CSV, Excel (.xlsx), OFX, QFX, QBO and QIF. It writes Excel, CSV, QBO for QuickBooks, QFX for Quicken, OFX, QIF and the CSV layouts Xero, QuickBooks Online and YNAB expect.'],
+    ['How do I know the conversion is correct?', 'Every row is shown before you download. When a statement prints a running balance, each amount is checked against it and a “balances check out” badge appears when all rows agree.']];
+  const body = `
+<div class="wrap">
+<section class="hero">
+<h1>Convert bank statements to Excel, CSV and QuickBooks without uploading them</h1>
+<p class="lead">Drop a PDF, CSV or Excel statement. TidyStatement reads it inside your browser and gives you clean transactions for Excel, QuickBooks, Quicken, Xero, OFX or QIF. The statement never leaves your device.</p>
+${ticks}
+</section>
+${toolBlock({ to: 'xlsx' })}
+<section class="section">
+<h2>How it works</h2>
+${steps(['<strong>Drop your statement.</strong> A PDF downloaded from online banking, a CSV or Excel export, or an OFX, QFX, QBO or QIF file.', '<strong>Check the preview.</strong> Dates, descriptions and amounts are laid out in a table. If the statement prints a running balance, every row is checked against it.', '<strong>Download.</strong> Pick the format your software wants and save the file.'])}
+</section>
+<section class="section">
+<h2>Why convert on your own device?</h2>
+<p class="prose">A statement shows your name, address, account number, income and every payment you make. Most converters upload it to their servers to process it. TidyStatement does the work in your browser instead, so there is no copy of your statement anywhere else.</p>
+<div class="scroll"><table class="cmp"><thead><tr><th></th><th>TidyStatement</th><th>Typical online converter</th></tr></thead><tbody>
+<tr><td>Where the statement is processed</td><td><strong>On your device</strong></td><td>On the provider’s servers</td></tr>
+<tr><td>Account needed</td><td><strong>No</strong></td><td>Usually</td></tr>
+<tr><td>Works offline once loaded</td><td><strong>Yes</strong></td><td>No</td></tr>
+<tr><td>Price for regular use</td><td><strong>$19 once</strong></td><td>Monthly subscription or page credits</td></tr>
+<tr><td>Scanned statements (OCR)</td><td>Not yet</td><td>Often</td></tr>
+</tbody></table></div>
+</section>
+<section class="section">
+<h2>Popular conversions</h2>
+<ul class="linkgrid">${['pdf-excel', 'pdf-csv', 'pdf-qbo', 'pdf-quickbooks-online', 'pdf-xero', 'pdf-qfx', 'csv-qbo', 'csv-ofx', 'csv-qfx', 'csv-xero', 'excel-qbo', 'qfx-qbo', 'ofx-qbo', 'qbo-csv', 'qif-csv', 'pdf-ynab'].map(c => { const [f, ...t] = c.split('-'); const to = t.join('-'); return `<li><a href="${BASE}convert/${comboSlug(f, to)}/">${comboName(f, to)}</a></li>`; }).join('')}</ul>
+<p><a href="${BASE}convert/">See all converters</a> · <a href="${BASE}banks/">Browse by bank</a></p>
+</section>
+<section class="section">
+<h2>Simple pricing</h2>
+<div class="pricing">
+<div class="plan"><h3>Free</h3><div class="price">$0</div><ul><li>Every input and output format</li><li>Full on-screen preview of every row</li><li>Download up to 20 transactions per conversion</li></ul></div>
+<div class="plan pro"><h3>Pro</h3><div class="price">$19 <small>one-time</small></div><ul><li>Unlimited transactions and files</li><li>No subscription and no account</li><li>Works on all your browsers with one key</li></ul><button class="btn big" data-unlock>Unlock Pro</button></div>
+</div>
+</section>
+<section class="section">
+<h2>Questions</h2>
+${faqHtml(faqs)}
+</section>
+</div>`;
+  write('index.html', layout({
+    rel: 'index.html', tool: true, priority: '1.0',
+    title: 'TidyStatement – Private Bank Statement Converter (PDF, CSV to Excel, QBO, OFX)',
+    desc: 'Convert bank statements from PDF, CSV or Excel to Excel, CSV, QuickBooks QBO, Quicken QFX, OFX, QIF and Xero. Runs in your browser: your statement is never uploaded.',
+    body,
+    jsonld: [{ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'TidyStatement', applicationCategory: 'FinanceApplication', operatingSystem: 'Any (web browser)', url: SITE, description: 'Bank statement converter that runs in the browser. Converts PDF, CSV and Excel statements to Excel, CSV, QBO, QFX, OFX, QIF and Xero formats without uploading the file.', offers: [{ '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD' }, { '@type': 'Offer', name: 'Pro lifetime licence', price: '19', priceCurrency: 'USD' }] }, faqLd(faqs)]
+  }));
+}
+
+/* ---------- converters ---------- */
+function converters() {
+  const all = [];
+  for (const from of Object.keys(COMBOS)) for (const to of COMBOS[from]) all.push([from, to]);
+  for (const [from, to] of all) {
+    const F = FORMATS[from], T = FORMATS[to], slug = comboSlug(from, to), name = comboName(from, to);
+    const bankish = from === 'pdf' || from === 'csv' || from === 'excel';
+    const h1 = from === 'pdf' ? `Convert a PDF bank statement to ${T.name}` : `Convert ${F.name} to ${T.name}`;
+    const lead = `Turn ${from === 'pdf' ? 'a PDF bank or credit card statement' : 'your ' + F.noun} into ${TARGET_BLURB[to]}. The conversion runs in your browser, so the file is never uploaded.`;
+    const faqs = [
+      [`How do I convert ${F.name} to ${T.name}?`, `Drop the ${F.noun} onto this page, check the preview table, choose ${T.name} and download. It takes a few seconds and nothing is installed.`],
+      [`Is this ${name} converter free?`, 'Yes for statements of up to 20 transactions. Longer statements are previewed in full, and the free download contains the first 20 rows. Unlimited conversions cost $19 once.'],
+      ...(to === 'qbo' ? [['Will QuickBooks accept the file?', 'The .qbo file is written in the Web Connect format with a bank ID (INTU.BID) that current QuickBooks versions recognise, an account block and a unique ID for every transaction. If your version of QuickBooks Desktop is past its supported window, Intuit blocks all Web Connect imports regardless of the file.']] : []),
+      ...(to === 'qfx' ? [['Will Quicken accept the file?', 'The .qfx file is written in the Web Connect format with a bank ID (INTU.BID) and unique transaction IDs. Quicken checks the bank ID against its own list of institutions; if your accountant or bank has given you a specific ID you can enter it as a custom value.']] : []),
+      ...(from === 'pdf' ? [['Which PDF statements work?', 'Text-based statements, which is what banks provide when you download a statement from online banking. Layouts with one amount column, separate money-in and money-out columns, running balances and multi-line descriptions are handled. Scanned statements are not supported yet.']] : []),
+      ...COMMON_FAQ.slice(0, 2)
+    ];
+    const related = [...COMBOS[from].filter(t => t !== to).map(t => [from, t]), ...Object.keys(COMBOS).filter(f => f !== from && COMBOS[f].includes(to)).map(f => [f, to])].slice(0, 12);
+    const cr = [['Home', ''], ['Converters', 'convert/'], [name, `convert/${slug}/`]];
+    const body = `
+<div class="wrap">
+<section class="hero">${crumbs(cr)}
+<h1>${esc(h1)}</h1>
+<p class="lead">${lead}</p>
+${ticks}
+</section>
+${toolBlock({ to: TARGET_ID[to] })}
+<section class="section prose">
+<h2>How to convert ${esc(F.name)} to ${esc(T.name)}</h2>
+${steps([`<strong>Add your file.</strong> ${SOURCE_TIPS[from]}`, `<strong>Check the preview.</strong> Every transaction is listed with its date, description and amount. ${bankish ? 'Money out is negative, money in is positive. For credit card statements tick “Flip signs” so purchases are negative.' : 'Use the ± and × buttons to correct or remove individual rows.'}`, `<strong>Download ${esc(T.name)}.</strong> ${esc(T.name)} is already selected. Set the options underneath if there are any, then download.`])}
+<h2>What to do with the ${esc(T.name)} file</h2>
+${steps(IMPORT_STEPS[to])}
+<p class="muted">Menu names can differ slightly between software versions.</p>
+<h2>About the two formats</h2>
+<p><strong>${esc(F.name)}.</strong> ${F.about}</p>
+<p><strong>${esc(T.name)}.</strong> ${T.about}</p>
+<div class="callout"><p><strong>Private by design.</strong> This page reads your ${esc(F.noun)} with code running on your own computer. There is no upload step and no copy kept anywhere. You can check it: load the page, go offline, and the conversion still works.</p></div>
+<h2>Questions</h2>
+${faqHtml(faqs)}
+<h2>Related converters</h2>
+<ul class="linkgrid">${related.map(([f, t]) => `<li><a href="${BASE}convert/${comboSlug(f, t)}/">${comboName(f, t)}</a></li>`).join('')}</ul>
+</section>
+</div>`;
+    const titleMain = from === 'pdf' ? `Convert PDF Bank Statement to ${T.name}` : `Convert ${F.name} to ${T.name}`;
+    write(`convert/${slug}/index.html`, layout({
+      rel: `convert/${slug}/index.html`, tool: true, priority: from === 'pdf' || from === 'csv' ? '0.9' : '0.7',
+      title: `${titleMain} – Free, Private, In Your Browser | TidyStatement`,
+      desc: `${from === 'pdf' ? `Convert a PDF bank statement to ${T.name}` : `Convert ${F.name} to ${T.name}`} in seconds. Your file is processed in your browser and never uploaded. Free for up to 20 transactions, $19 once for unlimited.`,
+      body, jsonld: [crumbLd(cr), faqLd(faqs)]
+    }));
+  }
+  const groups = Object.keys(COMBOS).map(from => `<h2>From ${esc(FORMATS[from].name)}</h2><ul class="linkgrid">${COMBOS[from].map(to => `<li><a href="${BASE}convert/${comboSlug(from, to)}/">${comboName(from, to)}</a></li>`).join('')}</ul>`).join('');
+  write('convert/index.html', layout({
+    rel: 'convert/index.html', priority: '0.8',
+    title: 'Bank Statement Converters – PDF, CSV, Excel, QBO, QFX, OFX, QIF | TidyStatement',
+    desc: 'Every TidyStatement converter in one place: PDF to Excel, CSV to QBO, QFX to QBO, OFX to CSV and more. All run in your browser without uploading your statement.',
+    body: `<div class="wrap"><section class="hero">${crumbs([['Home', ''], ['Converters', 'convert/']])}<h1>All bank statement converters</h1><p class="lead">Pick what you have and what you need. Every converter runs in your browser, so your file is never uploaded.</p></section>${groups}</div>`
+  }));
+}
+
+/* ---------- banks ---------- */
+function banks() {
+  const list = BANKS.map(([name, cc, type]) => ({ name, cc, type, slug: slugify(name) }));
+  const softLabel = { qbo: 'QuickBooks Desktop (.qbo)', 'quickbooks-online': 'QuickBooks Online', qfx: 'Quicken (.qfx)', excel: 'Excel', ynab: 'YNAB', xero: 'Xero', ofx: 'OFX', csv: 'CSV', qif: 'QIF' };
+  for (const b of list) {
+    const C = COUNTRIES[b.cc], isCard = b.type === 'card';
+    const what = isCard ? 'card statement' : 'statement';
+    const primary = C.soft[0];
+    const faqs = [
+      [`How do I convert a ${b.name} ${what} to Excel?`, `Download the ${what} from ${b.name} as a PDF or CSV, drop it onto this page, check the preview and choose Excel. The conversion runs on your device.`],
+      [`Is my ${b.name} statement uploaded anywhere?`, 'No. The file is read by code running in your browser and is never sent to a server. You can confirm it by going offline after the page has loaded: the conversion still works.'],
+      [`Does TidyStatement work with every ${b.name} statement layout?`, `It reads the text in the PDF and looks for dated rows with amounts, so it copes with most layouts without bank-specific templates. Every row is shown before you download, and when the ${what} prints a running balance each row is checked against it. If your layout does not convert cleanly, use the contact page to tell us which one and we will look at it.`],
+      [`Can I import a ${b.name} ${what} into ${softLabel[primary].replace(/ \(.*\)/, '')}?`, `Yes. After the ${what} is read, choose ${softLabel[primary]} as the download format${isCard ? ', tick “Flip signs” so purchases are negative and set the account type to Credit card' : ''}, then import the file.`],
+      ['Is TidyStatement connected to my bank?', `No. TidyStatement is an independent tool. It is not affiliated with ${b.name}, never asks for your banking login and only reads the files you choose.`]
+    ];
+    const same = list.filter(o => o.cc === b.cc && o.slug !== b.slug).slice(0, 14);
+    const cr = [['Home', ''], ['Banks', 'banks/'], [b.name, `bank/${b.slug}/`]];
+    const body = `
+<div class="wrap">
+<section class="hero">${crumbs(cr)}
+<h1>${esc(b.name)} statement converter</h1>
+<p class="lead">Turn ${esc(b.name)} ${isCard ? 'card ' : ''}statements into clean Excel, CSV, QBO, QFX, OFX or QIF files. The conversion runs in your browser, so your statement is never uploaded.</p>
+${ticks}
+</section>
+${toolBlock({ to: TARGET_ID[primary], order: C.order, currency: C.currency })}
+<section class="section prose">
+<h2>Converting a ${esc(b.name)} ${what}</h2>
+<p>${TYPE_COPY[b.type](esc(b.name))}</p>
+${steps([`<strong>Get the ${what}.</strong> Sign in to ${esc(b.name)}, open the account and look for Statements or Documents to download the PDF. If there is a Download or Export option on the transaction list, a CSV export also works and is often the cleanest source.`, `<strong>Drop it here.</strong> The file is read on your device. For a PDF, use the downloaded file rather than a scan.`, `<strong>Check and download.</strong> Review the rows, pick ${softLabel[primary]} or any other format, and save the file.`])}
+<h2>${esc(C.name === 'Worldwide' ? 'Statement details' : C.name + ' statement details')} it handles</h2>
+<ul>
+<li><strong>Dates</strong> written like ${C.dateEx}. Where a date such as 03/04 could be read two ways, it is read ${C.order === 'DMY' ? 'day first' : 'month first'} on this page, and you can change that under “Adjust”.</li>
+<li><strong>Columns</strong> such as ${C.cols}.</li>
+<li><strong>Running balances.</strong> When the statement prints a balance on each line, every amount is checked against it and the result is shown next to the file name.</li>
+<li><strong>Currency.</strong> QBO, QFX and OFX files are written in ${C.currency} by default on this page. Change it in the export options if the account is in another currency.</li>
+</ul>
+<h2>Where the file goes next</h2>
+<p>Common destinations for ${esc(b.name)} customers are ${C.softNames}. Pick the matching converter:</p>
+<ul class="linkgrid">${C.soft.map(t => `<li><a href="${BASE}convert/${comboSlug('pdf', t)}/">PDF to ${esc(FORMATS[t].name)}</a></li>`).join('')}<li><a href="${BASE}convert/csv-to-qbo/">CSV to QBO</a></li></ul>
+<h2>Questions</h2>
+${faqHtml(faqs)}
+${same.length ? `<h2>Other ${esc(C.name === 'Worldwide' ? 'providers' : C.name + ' banks')}</h2><ul class="linkgrid">${same.map(o => `<li><a href="${BASE}bank/${o.slug}/">${esc(o.name)}</a></li>`).join('')}</ul>` : ''}
+<p class="muted">TidyStatement is not affiliated with ${esc(b.name)}. ${esc(b.name)} is a trademark of its owner and is used here only to describe compatibility.</p>
+</section>
+</div>`;
+    write(`bank/${b.slug}/index.html`, layout({
+      rel: `bank/${b.slug}/index.html`, tool: true, priority: '0.7',
+      title: `${b.name} Statement Converter – PDF to Excel, CSV, ${softLabel[primary].replace(/ \(.*\)/, '')} | TidyStatement`,
+      desc: `Convert ${b.name} ${isCard ? 'card ' : ''}statements from PDF or CSV to Excel, CSV, QBO, OFX or QIF. Private: runs in your browser, nothing is uploaded. Free for up to 20 transactions.`,
+      body, jsonld: [crumbLd(cr), faqLd(faqs)]
+    }));
+  }
+  const byC = {};
+  list.forEach(b => (byC[b.cc] = byC[b.cc] || []).push(b));
+  const groups = Object.keys(COUNTRIES).filter(c => byC[c]).map(c => `<h2>${esc(COUNTRIES[c].name)}</h2><ul class="linkgrid">${byC[c].map(b => `<li><a href="${BASE}bank/${b.slug}/">${esc(b.name)}</a></li>`).join('')}</ul>`).join('');
+  write('banks/index.html', layout({
+    rel: 'banks/index.html', priority: '0.8',
+    title: `Bank Statement Converter by Bank – ${list.length} Banks | TidyStatement`,
+    desc: `Convert statements from Chase, Bank of America, Barclays, HSBC, HDFC, Commonwealth Bank, Wise and ${list.length - 7} more banks to Excel, CSV, QBO and OFX, privately in your browser.`,
+    body: `<div class="wrap"><section class="hero">${crumbs([['Home', ''], ['Banks', 'banks/']])}<h1>Convert statements from your bank</h1><p class="lead">TidyStatement does not use bank-specific templates: it reads the dated rows and amounts in any text-based statement. These pages set sensible defaults for each bank’s country, such as date order and currency. If your bank is not listed, the <a href="${BASE}">main converter</a> works the same way.</p></section>${groups}</div>`
+  }));
+  return list.length;
+}
+
+/* ---------- guides ---------- */
+function guides() {
+  for (const g of GUIDES) {
+    const cr = [['Home', ''], ['Guides', 'guides/'], [g.title, `guides/${g.slug}/`]];
+    const others = GUIDES.filter(o => o.slug !== g.slug);
+    write(`guides/${g.slug}/index.html`, layout({
+      rel: `guides/${g.slug}/index.html`, priority: '0.8', title: `${g.title} | TidyStatement`, desc: g.desc,
+      body: `<div class="wrap"><article class="prose"><section class="hero" style="padding-bottom:0">${crumbs([['Home', ''], ['Guides', 'guides/'], ['Guide', `guides/${g.slug}/`]])}<h1>${esc(g.title)}</h1><p class="lead">${esc(g.desc)}</p></section>${g.body.replaceAll('{BASE}', BASE)}
+<div class="callout"><p><strong>Convert a statement now.</strong> <a href="${BASE}">Open the converter</a>, drop in a PDF, CSV or Excel statement and download the format you need. It runs in your browser and nothing is uploaded.</p></div>
+<h2>More guides</h2><ul>${others.map(o => `<li><a href="${BASE}guides/${o.slug}/">${esc(o.title)}</a></li>`).join('')}</ul></article></div>`,
+      jsonld: [crumbLd(cr), { '@context': 'https://schema.org', '@type': 'Article', headline: g.title, description: g.desc, datePublished: '2026-12-26', dateModified: TODAY, author: { '@type': 'Organization', name: 'TidyStatement' }, publisher: { '@type': 'Organization', name: 'TidyStatement' }, mainEntityOfPage: SITE + `guides/${g.slug}/` }]
+    }));
+  }
+  write('guides/index.html', layout({
+    rel: 'guides/index.html', priority: '0.7', title: 'Guides: Importing Bank Statements into QuickBooks, Xero, Quicken and Excel | TidyStatement',
+    desc: 'Plain-language guides to bank file formats, failed imports and getting statements into QuickBooks, Xero, Quicken and Excel.',
+    body: `<div class="wrap"><section class="hero">${crumbs([['Home', ''], ['Guides', 'guides/']])}<h1>Guides</h1><p class="lead">Short, practical explanations of bank file formats and how to get statements into your software.</p></section><ul class="cards">${GUIDES.map(g => `<li class="card"><h3><a href="${BASE}guides/${g.slug}/">${esc(g.title)}</a></h3><p>${esc(g.desc)}</p></li>`).join('')}</ul></div>`
+  }));
+}
+
+/* ---------- static pages ---------- */
+function staticPages() {
+  const pfaq = [
+    ['Is it really a one-time payment?', 'Yes. You pay $19 once and Pro stays unlocked. There is no renewal and no account.'],
+    ['How do I get Pro after paying?', 'Payment is taken by PayPal, by PayPal balance or card. You are returned to this site and your licence key is shown within a few seconds. The browser you paid in is unlocked automatically.'],
+    ['Can I use it on more than one computer?', 'Yes. Enter the same licence key in each browser you use. The key is for one person; if a whole team needs it, each person should have their own.'],
+    ['What if it does not work with my statements?', 'Try it first: the free version shows every converted row before you pay, so you can see whether your statement converts properly. If you buy Pro and it does not do what this page says, write to us within 14 days through the contact page and we will refund you.'],
+    ['Do you see my statements if I buy Pro?', 'No. Pro only removes the row limit. Statements are still converted on your device and never uploaded.'],
+    ['I lost my licence key.', 'Open “Unlock Pro”, choose “Lost your key?” and enter the PayPal email you paid with and the transaction ID from your PayPal receipt.']
+  ];
+  write('pricing/index.html', layout({
+    rel: 'pricing/index.html', priority: '0.8', title: 'Pricing – $19 One-Time, No Subscription | TidyStatement',
+    desc: 'TidyStatement is free for statements of up to 20 transactions. Unlimited conversions cost $19 once. No subscription, no account, nothing uploaded.',
+    body: `<div class="wrap"><section class="hero">${crumbs([['Home', ''], ['Pricing', 'pricing/']])}<h1>Pay once. Convert forever.</h1><p class="lead">Most statement converters charge every month or sell page credits. TidyStatement has one price.</p></section>
+<div class="pricing">
+<div class="plan"><h3>Free</h3><div class="price">$0</div><ul><li>All input formats: PDF, CSV, Excel, OFX, QFX, QBO, QIF</li><li>All output formats</li><li>Full preview of every row, with balance check</li><li>Download up to 20 transactions per conversion</li></ul><a class="btn ghost" href="${BASE}">Use the converter</a></div>
+<div class="plan pro"><h3>Pro</h3><div class="price">$19 <small>one-time</small></div><ul><li><strong>Unlimited</strong> transactions and files</li><li>Combine months of statements into one file</li><li>One key for all your browsers</li><li>All future improvements included</li><li>Still private: nothing is uploaded</li></ul><button class="btn big" data-unlock>Unlock Pro for $19</button><p class="muted" style="font-size:.88rem;margin:10px 0 0">Secure payment by PayPal or card.</p></div>
+</div>
+<section class="section narrow"><h2>Questions</h2>${faqHtml(pfaq)}</section></div>`,
+    jsonld: [faqLd(pfaq)]
+  }));
+
+  write('thanks/index.html', layout({
+    rel: 'thanks/index.html', noindex: true, title: 'Thank you | TidyStatement', desc: 'Confirming your payment.',
+    body: `<div class="wrap narrow"><section class="hero center" id="ts-thanks"><h1>Confirming your payment…</h1><div class="spinner" role="status" aria-label="Waiting for confirmation"></div><p class="lead" style="margin:0 auto">This usually takes a few seconds. Please keep this page open.</p></section></div>`
+  }));
+
+  write('contact/index.html', layout({
+    rel: 'contact/index.html', priority: '0.3', title: 'Contact | TidyStatement', desc: 'Get help with a conversion, a licence key or a refund.',
+    body: `<div class="wrap narrow"><section class="hero">${crumbs([['Home', ''], ['Contact', 'contact/']])}<h1>Contact</h1><p class="lead">Questions about a conversion, a licence key or a refund? Send a message and we reply by email, usually within two working days.</p></section>
+<form id="ts-contact" class="tool" style="display:grid;gap:14px">
+<label class="f">Your email<input class="field" type="email" name="email" required autocomplete="email"></label>
+<label class="f">Message<textarea class="field" name="message" rows="6" required minlength="5" placeholder="If a statement did not convert properly, tell us the bank and the country. Please do not paste account numbers."></textarea></label>
+<div><button class="btn" type="submit">Send message</button></div><p class="msg" id="ts-contact-msg" role="status"></p></form>
+<p class="muted">Please do not send statements or account details. We never need them to help you.</p></div>`
+  }));
+
+  write('privacy/index.html', layout({
+    rel: 'privacy/index.html', priority: '0.3', title: 'Privacy | TidyStatement', desc: 'What TidyStatement does and does not collect. Statements are converted in your browser and never uploaded.',
+    body: `<div class="wrap"><article class="prose"><section class="hero" style="padding-bottom:0">${crumbs([['Home', ''], ['Privacy', 'privacy/']])}<h1>Privacy</h1><p class="lead">The short version: your statements stay on your device.</p></section>
+<h2>Your statements</h2><p>Files you add are opened and converted by code running in your browser. They are not uploaded, and neither the transactions nor the file names are sent anywhere. Closing the tab discards them.</p>
+<h2>What this site does send</h2><ul>
+<li><strong>Anonymous counts.</strong> When a page loads, and when a conversion or download happens, the site adds one to a counter, for example “page /convert/pdf-to-excel/ viewed” or “a PDF was converted”. The count records the page address and the website that linked to us. It contains no identifier, no cookie and nothing from your statement.</li>
+<li><strong>Licence checks.</strong> If you enter a licence key, the key is sent to our licence service to confirm it is valid.</li>
+<li><strong>Contact form.</strong> If you write to us, we receive your email address and message so we can reply.</li></ul>
+<h2>Purchases</h2><p>Payments are handled by PayPal. We receive the confirmation PayPal sends to sellers: your PayPal email address, country, the amount and the transaction ID. We store these with your licence key so you can recover the key later and so we can process refunds. We never see your card details.</p>
+<h2>What is stored in your browser</h2><p>Your export preferences and, if you have one, your licence key are kept in your browser’s local storage. Clearing site data removes them.</p>
+<h2>Hosting</h2><p>The pages are served by GitHub Pages and the licence service runs on Supabase. Like any web host, they process your IP address to deliver the page. We do not receive or keep it.</p>
+<h2>Questions or deletion requests</h2><p>Use the <a href="${BASE}contact/">contact page</a>. We will delete purchase records on request where the law allows.</p>
+<p class="muted">Last updated ${TODAY}.</p></article></div>`
+  }));
+
+  write('terms/index.html', layout({
+    rel: 'terms/index.html', priority: '0.3', title: 'Terms | TidyStatement', desc: 'Terms of use and refund policy for TidyStatement.',
+    body: `<div class="wrap"><article class="prose"><section class="hero" style="padding-bottom:0">${crumbs([['Home', ''], ['Terms', 'terms/']])}<h1>Terms of use</h1></section>
+<h2>The service</h2><p>TidyStatement is a tool that converts bank statement files in your web browser. You may use the free version for personal or business purposes.</p>
+<h2>Pro licence</h2><p>A Pro licence is a one-time purchase that removes the row limit. It is licensed to one person and can be used on that person’s own browsers and devices. Please do not share or publish your key; keys that are shared publicly may be disabled.</p>
+<h2>Refunds</h2><p>The free version shows the full result before you pay, so please test your statements first. If Pro does not do what this site describes, contact us within 14 days of purchase and we will refund the payment through PayPal.</p>
+<h2>Check your results</h2><p>Statement layouts vary widely and automatic conversion can make mistakes. Always review the converted transactions against your statement before relying on them for accounting, tax or legal purposes. TidyStatement is provided “as is”, without warranty, and our liability is limited to the amount you paid for the licence, to the extent the law allows.</p>
+<h2>Not financial advice</h2><p>TidyStatement is a file conversion tool. It is not an accounting, tax or financial advice service.</p>
+<h2>Independence</h2><p>TidyStatement is not affiliated with any bank or with Intuit, Xero, Microsoft or any other company whose products are mentioned on this site. Product names are used only to describe compatibility.</p>
+<h2>Contact</h2><p>Use the <a href="${BASE}contact/">contact page</a>.</p>
+<p class="muted">Last updated ${TODAY}.</p></article></div>`
+  }));
+
+  write('404.html', layout({
+    rel: '404.html', noindex: true, title: 'Page not found | TidyStatement', desc: 'Page not found.',
+    body: `<div class="wrap narrow"><section class="hero center"><h1>Page not found</h1><p class="lead" style="margin:0 auto 20px">That page does not exist. The converter is on the home page.</p><p><a class="btn big" href="${BASE}">Open the converter</a></p></section></div>`
+  }));
+}
+
+function extras(bankCount) {
+  const sm = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${u.loc}</loc><lastmod>${TODAY}</lastmod><priority>${u.priority}</priority></url>`).join('\n')}\n</urlset>\n`;
+  write('sitemap.xml', sm);
+  write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
+  write(`${INDEXNOW_KEY}.txt`, INDEXNOW_KEY);
+  write('assets/icon.svg', LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(' aria-hidden="true"', ''));
+  write('llms.txt', `# TidyStatement
+
+> TidyStatement is a bank statement converter that runs entirely in the web browser. It converts PDF, CSV and Excel bank or credit card statements into Excel (.xlsx), CSV, QuickBooks Web Connect (.qbo), Quicken (.qfx), OFX, QIF and the CSV layouts used by Xero, QuickBooks Online and YNAB. The statement file is processed on the user's device and is never uploaded.
+
+- Price: free for statements of up to 20 transactions per conversion; $19 one-time for unlimited use. No subscription and no account.
+- Inputs: PDF (text-based, not scanned), CSV, Excel .xlsx, OFX, QFX, QBO, QIF.
+- Outputs: Excel, CSV, QBO, QFX, OFX, QIF, Xero CSV, QuickBooks Online CSV, YNAB CSV.
+- Accuracy check: when a statement prints a running balance, every extracted row is verified against it.
+- Limits: scanned or photographed statements (OCR) are not supported.
+
+## Main pages
+- [Converter](${SITE}): the tool
+- [All converters](${SITE}convert/): one page per format pair, e.g. [PDF to Excel](${SITE}convert/pdf-to-excel/), [PDF to QBO](${SITE}convert/pdf-to-qbo/), [CSV to QBO](${SITE}convert/csv-to-qbo/), [CSV to OFX](${SITE}convert/csv-to-ofx/)
+- [Banks](${SITE}banks/): pages with country defaults for ${bankCount} banks
+- [Pricing](${SITE}pricing/)
+
+## Guides
+${GUIDES.map(g => `- [${g.title}](${SITE}guides/${g.slug}/): ${g.desc}`).join('\n')}
+`);
+  fs.writeFileSync(path.join(ROOT, 'build', 'urls.json'), JSON.stringify(urls.map(u => u.loc), null, 0));
+}
+
+home(); converters(); const n = banks(); guides(); staticPages(); extras(n);
+console.log(`built ${urls.length} indexable pages (${n} banks) with asset version ${V}`);

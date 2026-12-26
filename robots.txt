@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://bikashnayak36331-pixel.github.io/tidystatement/sitemap.xml
