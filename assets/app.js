@@ -91,7 +91,7 @@
   }
   function startCheckout() {
     var token = (crypto.randomUUID ? crypto.randomUUID() : 't' + Date.now() + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2)).toLowerCase();
-    store('ts_token', token);
+    store('ts_token', token); store('ts_token_at', String(Date.now()));
     ping('ev', 'checkout_click');
     location.href = API + '/checkout?t=' + encodeURIComponent(token) + '&src=' + encodeURIComponent(location.pathname.replace(/^.*\/tidystatement/, '') || '/');
   }
@@ -141,6 +141,18 @@
   });
 
   refreshProUI();
+
+  // A buyer who paid but never came back through the thank-you page: unlock on their next visit.
+  (function pendingPurchase() {
+    var tok = store('ts_token'), at = +store('ts_token_at') || 0;
+    if (!tok || isPro() || thanks || Date.now() - at > 3 * 864e5) return;
+    fetch(API + '/status?t=' + encodeURIComponent(tok)).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.paid) return;
+      store('ts_key', j.key); store('ts_key_checked', String(Date.now())); store('ts_token', null);
+      ping('ev', 'purchase_confirmed_late'); refreshProUI(); openUnlock();
+      if (root && state) render();
+    }).catch(function () {});
+  })();
 
   /* ---------- converter ---------- */
   var root = $('#ts-app');
