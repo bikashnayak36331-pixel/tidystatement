@@ -16,7 +16,7 @@ const urls = [];
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const slugify = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0c7a63"/><path d="M9 10h14M9 16h14M9 22h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M20.5 22.2l2 2 3.6-4.2" stroke="#9be3cf" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#0b1020"/><path d="M8 10h16M8 16h9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M8.5 22.5l4 3.5 11-11" stroke="#6f86ff" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function write(rel, html) {
   const file = path.join(ROOT, rel);
@@ -44,9 +44,9 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <meta property="og:url" content="${canonical}">
 <meta property="og:image" content="${SITE}assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0c7a63">
+<meta name="theme-color" content="#0b1020">
 <link rel="icon" href="${BASE}assets/icon.svg" type="image/svg+xml">
-<link rel="preload" href="${BASE}assets/fonts/bricolage-grotesque-500-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${BASE}assets/fonts/archivo-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${BASE}assets/style.css?v=${V}">
 ${ld}
 </head>
@@ -85,8 +85,8 @@ ${tool ? `<script src="${BASE}assets/vendor/fflate.min.js?v=${V}"></script>\n<sc
 `;
 }
 
-const toolBlock = ({ to = 'xlsx', order = '', currency = '' } = {}) =>
-  `<div class="tool"><div id="ts-app" data-to="${to}"${order ? ` data-order="${order}"` : ''}${currency ? ` data-currency="${currency}"` : ''}><noscript><p>TidyStatement converts files inside your browser, so it needs JavaScript switched on.</p></noscript></div></div>`;
+const toolBlock = ({ to = 'xlsx', order = '', currency = '', demo = false } = {}) =>
+  `<div class="tool"><div id="ts-app"${demo ? ' data-demo="1"' : ''} data-to="${to}"${order ? ` data-order="${order}"` : ''}${currency ? ` data-currency="${currency}"` : ''}><noscript><p>TidyStatement converts files inside your browser, so it needs JavaScript switched on.</p></noscript></div></div>`;
 const ticks = '<ul class="ticks"><li>Nothing is uploaded</li><li>Scans and photos too</li><li>Every row checked against the balance</li><li>No account</li></ul>';
 const crumbs = items => `<nav class="crumbs" aria-label="Breadcrumb">${items.map((c, i) => i < items.length - 1 ? `<a href="${BASE}${c[1]}">${esc(c[0])}</a> › ` : esc(c[0])).join('')}</nav>`;
 const crumbLd = items => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], item: SITE + c[1] })) });
@@ -112,13 +112,12 @@ function home() {
   const body = `
 <div class="wrap">
 <section class="hero hero-home">
-<div class="hero-text"><p class="eyebrow">Bank statement converter</p>
-<h1>Statements in. Verified rows out. Nothing uploaded.</h1>
-<p class="lead">Drop a PDF, a scan, a photo, or a CSV or Excel export. TidyStatement reads it inside your browser, checks every row against the running balance, and gives you clean transactions for Excel, QuickBooks, Quicken, Xero, OFX or QIF. The statement never leaves your device.</p>
-${ticks}</div>
-<div class="ledger" aria-hidden="true"><div class="ledger-head"><span>statement-jan.pdf</span><span class="pill">50 of 50 verified</span></div><table><tbody><tr><td>✓</td><td>02 Jan</td><td>Rent · Oak Street</td><td class="n neg">-1,450.00</td><td class="n">3,365.83</td></tr><tr><td>✓</td><td>03 Jan</td><td>Coffee House</td><td class="n neg">-4.75</td><td class="n">3,361.08</td></tr><tr><td>✓</td><td>08 Jan</td><td>Interest</td><td class="n pos">0.42</td><td class="n">3,361.50</td></tr><tr class="flag"><td><i>check</i></td><td>09 Jan</td><td>Electric Co</td><td class="n neg">-131.20</td><td class="n">3,230.30</td></tr></tbody></table><div class="ledger-foot"><span>Excel</span><span>QBO</span><span>OFX</span><span>CSV</span><span>Xero</span></div></div>
+<div><p class="eyebrow"><b>✓</b> Converted on your device, never uploaded</p>
+<h1>Bank statements, converted and proven.</h1></div>
+<p class="lead">Drop a PDF, a scan or an export. Every row is ticked against the running balance and the totals are proven before you download a file for Excel, QuickBooks or Xero.</p>
+<p class="formatline"><span>Reads</span> PDF · Scan · Photo · CSV · Excel · OFX · QFX · QBO · QIF <span>Writes</span> Excel · CSV · QBO · QFX · OFX · QIF · Xero · YNAB · Custom</p>
 </section>
-${toolBlock({ to: 'xlsx' })}
+${toolBlock({ to: 'xlsx', demo: true })}
 <section class="section">
 <h2>How it works</h2>
 ${steps(['<strong>Drop your statement.</strong> A PDF from online banking, a scanned PDF or photo, a CSV or Excel export, or an OFX, QFX, QBO or QIF file.', '<strong>See what was verified.</strong> Each row that agrees with the statement’s running balance gets a ✓. Anything that could not be confirmed is marked “check”, so you know exactly which rows to compare.', '<strong>Download.</strong> Pick the format your software wants and save the file.'])}

@@ -995,6 +995,47 @@
     };
   }
 
+
+  /* ---------- insights for the overview ---------- */
+  // txns may carry .category, .transfer and .shown (display name). Transfers between the user's
+  // own accounts are left out of every figure here.
+  function insights(txns) {
+    var real = txns.filter(function (t) { return !t.transfer; });
+    var months = {}, cats = {}, payees = {}, inn = 0, out = 0;
+    function key(t) { return tidyDescription(t.shown || t.description).toLowerCase().replace(/[#*]\s*\d+/g, '').replace(/\d{3,}/g, '').replace(/\s+/g, ' ').trim().split(' ').slice(0, 3).join(' '); }
+    real.forEach(function (t) {
+      var m = t.date.slice(0, 7), c = t.category || categorize(t.description, t.amount);
+      months[m] = months[m] || { month: m, inn: 0, out: 0, n: 0 }; months[m].n++;
+      if (t.amount >= 0) { inn += t.amount; months[m].inn += t.amount; }
+      else {
+        out -= t.amount; months[m].out -= t.amount;
+        cats[c] = cats[c] || { name: c, total: 0, n: 0 }; cats[c].total -= t.amount; cats[c].n++;
+        var k = key(t); if (!k) return;
+        payees[k] = payees[k] || { name: (t.shown || tidyDescription(t.description)).replace(/\s+[#*]?\d{3,}\s*$/, ""), total: 0, n: 0, amounts: [], months: {} };
+        payees[k].total -= t.amount; payees[k].n++; payees[k].amounts.push(-t.amount); payees[k].months[m] = 1;
+      }
+    });
+    var monthList = Object.keys(months).sort().map(function (k) { var x = months[k]; return { month: k, inn: round2(x.inn), out: round2(x.out), net: round2(x.inn - x.out), n: x.n }; });
+    var catList = Object.keys(cats).map(function (k) { return { name: k, total: round2(cats[k].total), n: cats[k].n, share: out ? cats[k].total / out : 0 }; }).sort(function (a, b) { return b.total - a.total; });
+    var payList = Object.keys(payees).map(function (k) { return payees[k]; });
+    var recurring = payList.filter(function (p) {
+      if (p.n < 2 || Object.keys(p.months).length < 2) return false;
+      var a = p.amounts.slice().sort(function (x, y) { return x - y; }), med = a[Math.floor(a.length / 2)];
+      p.typical = round2(med);
+      return a.every(function (v) { return Math.abs(v - med) <= Math.max(1, med * 0.15); });
+    }).map(function (p) { return { name: p.name, n: p.n, typical: p.typical, total: round2(p.total) }; }).sort(function (a, b) { return b.typical - a.typical; }).slice(0, 8);
+    var top = payList.map(function (p) { return { name: p.name, total: round2(p.total), n: p.n }; }).sort(function (a, b) { return b.total - a.total; }).slice(0, 6);
+    function pick(list) { return list.slice(0, 5).map(function (t) { return { date: t.date, name: t.shown || t.description, amount: t.amount }; }); }
+    var days = 1;
+    if (real.length) { var d = real.map(function (t) { return t.date; }).sort(); days = Math.max(1, Math.round((Date.parse(d[d.length - 1]) - Date.parse(d[0])) / 86400000) + 1); }
+    return {
+      inn: round2(inn), out: round2(out), net: round2(inn - out), days: days, perDay: round2(out / days), count: real.length,
+      months: monthList, categories: catList, payees: top, recurring: recurring,
+      largestOut: pick(real.filter(function (t) { return t.amount < 0; }).sort(function (a, b) { return a.amount - b.amount; })),
+      largestIn: pick(real.filter(function (t) { return t.amount > 0; }).sort(function (a, b) { return b.amount - a.amount; }))
+    };
+  }
+
   /* ---------- exports ---------- */
   function csvCell(v) { v = v == null ? '' : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function fmtDate(isoDate, fmt) {
@@ -1163,7 +1204,7 @@
     parseOFX: parseOFX, parseQIF: parseQIF, parseXLSX: parseXLSX,
     linesFromItems: linesFromItems, extractFromPdfItems: extractFromPdfItems, reconcile: reconcile,
     toCSV: toCSV, toOFX: toOFX, toQIF: toQIF, toXLSX: toXLSX, summarize: summarize, fmtDate: fmtDate,
-    statementProof: statementProof, applyRules: applyRules, matchTransfers: matchTransfers, accountSummary: accountSummary, toCustomCSV: toCustomCSV, CUSTOM_COLS: CUSTOM_COLS,
+    statementProof: statementProof, applyRules: applyRules, matchTransfers: matchTransfers, accountSummary: accountSummary, insights: insights, toCustomCSV: toCustomCSV, CUSTOM_COLS: CUSTOM_COLS,
     verifyRows: verifyRows, fixOcrToken: fixOcrToken, itemsFromOcrWords: itemsFromOcrWords, skewFromLines: skewFromLines, skewFromWords: skewFromWords,
     categorize: categorize, tidyDescription: tidyDescription, sortByDate: sortByDate, removeDuplicates: removeDuplicates, summaryTables: summaryTables
   };

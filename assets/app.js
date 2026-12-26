@@ -165,7 +165,7 @@
   var state = {
     files: [], seq: 0, showAll: false, removed: 0,
     view: { tidy: !!saved.tidy, sort: !!saved.sort, dedupe: saved.dedupe !== false, link: saved.link !== false },
-    transfers: null, manual: [], blocked: {}, linkFrom: null, uid: 0,
+    transfers: null, manual: [], blocked: {}, linkFrom: null, uid: 0, tab: 'overview', fresh: false,
     format: FORMATS.some(function (f) { return f.id === preset; }) ? preset : 'xlsx',
     opts: { acctType: saved.acctType || 'CHECKING', currency: root.getAttribute('data-currency') || saved.currency || 'USD', acctId: '', intuBid: saved.intuBid || '3000', dateFormat: saved.dateFormat || (defOrder === 'DMY' ? 'DMY' : 'MDY'), csvDate: saved.csvDate || 'ISO' }
   };
@@ -291,8 +291,9 @@
     }).then(function () { canvases = []; f.progress = ''; ping('ev', 'ocr_used'); });
   }
 
-  function addFile(file) {
-    var f = { id: ++state.seq, name: file.name, size: file.size, status: 'reading', kind: '', txns: [], warnings: [], dateOrder: 'auto', flip: false, mapping: null };
+  function addFile(file, demo) {
+    if (!demo) state.files = state.files.filter(function (x) { return !x.demo; });
+    var f = { id: ++state.seq, demo: !!demo, name: file.name, size: file.size, status: 'reading', kind: '', txns: [], warnings: [], dateOrder: 'auto', flip: false, mapping: null };
     state.files.push(f); render();
     var ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [, ''])[1].toLowerCase();
     var job;
@@ -349,9 +350,9 @@
         else { f.kind = 'table'; f.rows = TS.parseCSV(text); }
       });
     }
-    job.then(function () { compute(f); f.status = 'ok'; ping('ev', 'file_' + (f.kind === 'table' ? (ext === 'xlsx' ? 'xlsx' : 'csv') : f.kind)); ping('ev', f.txns.length ? 'convert_ok' : 'convert_empty'); })
+    job.then(function () { compute(f); f.status = 'ok'; if (!f.demo) ping('ev', 'file_' + (f.kind === 'table' ? (ext === 'xlsx' ? 'xlsx' : 'csv') : f.kind)); if (!f.demo) ping('ev', f.txns.length ? 'convert_ok' : 'convert_empty'); })
       .catch(function (err) { f.status = 'error'; f.error = (err && err.message) || 'Could not read this file.'; ping('ev', 'convert_fail'); })
-      .then(render);
+      .then(function () { state.fresh = true; if (!f.txns.length) state.tab = 'tx'; render(); state.fresh = false; });
   }
 
   function compute(f) {
@@ -396,10 +397,29 @@
 
   /* ---------- rendering ---------- */
   function dropHtml(compact) {
-    return '<div class="drop" id="ts-drop" tabindex="0" role="button" aria-label="Choose statement files">' +
-      (compact ? '<p style="margin:0"><strong>Add another statement</strong> — drop it here or <span class="linkbtn">choose a file</span></p>'
-        : '<h2>Drop your bank statement here</h2><p>PDF (downloaded or scanned), a photo, CSV, Excel, OFX, QFX, QBO or QIF. Several files at once is fine.</p><div class="row"><button class="btn big" type="button" data-pick>Choose files</button><button class="btn big ghost" type="button" data-sample="pdf">Try a sample statement</button></div><p class="fine muted"><span class="lock">🔒 Files are read on this device. Nothing is uploaded.</span></p>') +
-      '<input type="file" id="ts-input" multiple hidden accept=".pdf,.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.xlsb,.ofx,.qfx,.qbo,.qif,.png,.jpg,.jpeg,.webp,image/*"></div>';
+    var input = '<input type="file" id="ts-input" multiple hidden accept=".pdf,.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.xlsb,.ofx,.qfx,.qbo,.qif,.png,.jpg,.jpeg,.webp,image/*">';
+    if (compact) return '<div class="drop" id="ts-drop" tabindex="0" role="button" aria-label="Choose statement files"><h2>' + (hasDemo() ? 'Drop your statement' : 'Add another statement') + '</h2><p>PDF, scan, photo, CSV, Excel, OFX, QFX, QBO, QIF</p><button class="btn small" type="button" data-pick>Choose files</button>' + input + '</div>';
+    return '<div class="drop" id="ts-drop" tabindex="0" role="button" aria-label="Choose statement files"><h2>Drop your bank statement here</h2><p>PDF (downloaded or scanned), a photo, CSV, Excel, OFX, QFX, QBO or QIF. Several files and several accounts at once.</p><div class="row"><button class="btn big" type="button" data-pick>Choose files</button><button class="btn big ghost" type="button" data-sample="pdf">Try a sample statement</button></div><p class="fine muted">Files are read on this device. Nothing is uploaded.</p>' + input + '</div>';
+  }
+  function hasDemo() { return state.files.some(function (f) { return f.demo; }); }
+  function monthName(m) { var p = m.split('-'); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] + ' ' + p[0]; }
+  // Overview: where the money came from and went. Transfers between the user's own accounts are left out.
+  function insightsHtml(tx) {
+    var I = TS.insights(tx.map(function (t) { return { date: t.date, description: t.description, amount: t.amount, category: catOf(t), transfer: t.transfer, shown: (TS.applyRules(t.description, rules) || {}).name || '' }; }));
+    if (!I.count) return '';
+    var mmax = 0; I.months.forEach(function (m) { mmax = Math.max(mmax, m.inn, m.out); });
+    var cmax = I.categories.length ? I.categories[0].total : 0, pct = function (v, max) { return max ? Math.max(0.5, v / max * 100).toFixed(1) : 0; };
+    var h = '<div class="ins">';
+    h += '<section class="wide"><h4>Money in and out by month <span class="legend"><span><i class="s1"></i>Money in</span><span><i class="s2"></i>Money out</span></span></h4>' + I.months.map(function (m) {
+      return '<div class="barrow" title="' + monthName(m.month) + ': in ' + money(m.inn) + ', out ' + money(m.out) + ', net ' + money(m.net) + '"><span class="lab">' + monthName(m.month) + '</span><div class="bars"><div class="bar"><span class="s1" style="width:' + pct(m.inn, mmax) + '%"></span></div><div class="bar"><span class="s2" style="width:' + pct(m.out, mmax) + '%"></span></div></div><div class="vals"><span class="val">' + money(m.inn) + '</span><span class="val">' + money(m.out) + '</span></div></div>';
+    }).join('') + '<p class="hint" style="margin:10px 0 0">Net ' + money(I.net) + ' over ' + I.days + ' day' + (I.days === 1 ? '' : 's') + ' · average spend ' + money(I.perDay) + ' a day</p></section>';
+    h += '<section><h4>Where the money went</h4>' + (I.categories.length ? I.categories.slice(0, 8).map(function (c) {
+      return '<div class="barrow cat" title="' + esc(c.name) + ': ' + money(c.total) + ' in ' + c.n + ' payment' + (c.n === 1 ? '' : 's') + ', ' + Math.round(c.share * 100) + '% of spending"><span class="lab">' + esc(c.name) + '</span><div class="bar"><span class="s2" style="width:' + pct(c.total, cmax) + '%"></span></div><span class="val">' + money(c.total) + '</span></div>';
+    }).join('') : '<p class="hint">No spending in this period.</p>') + '</section>';
+    h += '<section><h4>Biggest payees</h4>' + (I.payees.length ? '<ul class="plain">' + I.payees.map(function (p) { return '<li><span class="t">' + esc(p.name) + ' <span class="d">×' + p.n + '</span></span><span class="n">' + money(p.total) + '</span></li>'; }).join('') + '</ul>' : '<p class="hint">No payments in this period.</p>') + '</section>';
+    h += '<section><h4>Repeating payments</h4>' + (I.recurring.length ? '<ul class="plain">' + I.recurring.map(function (p) { return '<li><span class="t">' + esc(p.name) + ' <span class="d">×' + p.n + '</span></span><span class="n">' + money(p.typical) + ' each</span></li>'; }).join('') + '</ul>' : '<p class="hint">None found. A payee is listed here when it is paid a similar amount in two or more months.</p>') + '</section>';
+    h += '<section><h4>Largest transactions</h4><ul class="plain">' + I.largestIn.slice(0, 3).concat(I.largestOut.slice(0, 4)).map(function (t) { return '<li><span class="t"><span class="d">' + t.date + '</span>' + esc(t.name) + '</span><span class="n' + (t.amount < 0 ? ' neg' : '') + '">' + money(t.amount) + '</span></li>'; }).join('') + '</ul></section>';
+    return h + '</div>';
   }
   function fileHtml(f) {
     var vf = f.verify, checked = vf && vf.hasBalance ? (vf.ok || 0) + (vf.fixed || 0) : 0, need = f.txns.filter(function (t) { return t.check === 'review'; }).length;
@@ -413,7 +433,7 @@
         : '<div class="proof bad"><strong>Totals do not add up.</strong> Opening ' + money(f.proof.opening) + ' plus these transactions gives ' + money(f.proof.opening + f.proof.sum) + ', but the statement closes at ' + money(f.proof.closing) + ' (difference ' + money(Math.abs(f.proof.diff)) + '). A row may be missing or misread.</div>';
     }
     var acct = f.status === 'ok' && state.files.length > 1 ? ' <button class="linkbtn" type="button" data-acct="' + f.id + '" title="Rename this account">' + esc(f.account || 'Account') + ' ✎</button>' : '';
-    return '<li><span class="name">' + esc(f.name) + '</span>' + acct + meta + proof + '<span class="sp"><button class="btn small ghost" type="button" data-remove="' + f.id + '">Remove</button></span></li>';
+    return '<li><span class="name">' + esc(f.name) + (f.demo ? ' <span class="badge neutral">example</span>' : '') + '</span>' + acct + meta + proof + '<span class="sp"><button class="btn small ghost" type="button" data-remove="' + f.id + '">Remove</button></span></li>';
   }
   function adjustHtml(f) {
     if (f.status !== 'ok') return '';
@@ -465,40 +485,50 @@
       f.warnings.forEach(function (w) { warnings.push(esc(f.name) + ': ' + esc(w)); });
       if (f.unsure && f.txns.length) warnings.push(esc(f.name) + ': dates such as 03/04 could be read two ways. They were read ' + (f.usedOrder === 'DMY' ? 'day first' : 'month first') + '. Change this under “Adjust” if that is wrong.');
     });
-    var h = '<ul class="filelist">' + state.files.map(fileHtml).join('') + '</ul>';
+    var h = '', ov = '', txp = '', exp = '', bar = '';
+    var side = (hasDemo() ? '<p class="demo-note">This is an example statement so you can see the result. Drop your own to replace it.</p>' : '') + dropHtml(true) + '<p class="side-label">Statements</p><ul class="filelist">' + state.files.map(fileHtml).join('') + '</ul>';
     if (warnings.length) h += '<div class="notice" role="status"><ul><li>' + warnings.join('</li><li>') + '</li></ul></div>';
     if (tx.length && state.transfers && state.transfers.pairs) {
       var real = tx.filter(function (t) { return !t.transfer; }); sum = TS.summarize(real); sum.count = tx.length; var allS = TS.summarize(tx); sum.from = allS.from; sum.to = allS.to; sum.excl = true;
     }
     if (tx.length) {
-      h += '<div class="stats"><div class="stat"><div class="k">Transactions</div><div class="v">' + sum.count + '</div></div><div class="stat"><div class="k">Period</div><div class="v" style="font-size:.98rem">' + sum.from + ' → ' + sum.to + '</div></div><div class="stat"><div class="k">Money in' + (sum.excl ? ' (excl. transfers)' : '') + '</div><div class="v" style="color:var(--pos)">' + money(sum.moneyIn) + '</div></div><div class="stat"><div class="k">Money out' + (sum.excl ? ' (excl. transfers)' : '') + '</div><div class="v" style="color:var(--neg)">' + money(sum.moneyOut) + '</div></div></div>';
+      var needAll = tx.filter(function (t) { return t.check === 'review'; }).length, proofs = state.files.filter(function (f) { return f.status === 'ok' && f.proof; });
+      var allProved = proofs.length > 0 && proofs.every(function (f) { return f.proof.ok; }) && !needAll;
+      ov += '<div class="stats"><div class="stat"><div class="k">Transactions</div><div class="v">' + sum.count + '</div></div><div class="stat"><div class="k">Period</div><div class="v small">' + sum.from + '<br>' + sum.to + '</div></div><div class="stat"><div class="k">Money in' + (sum.excl ? ' (excl. transfers)' : '') + '</div><div class="v">' + money(sum.moneyIn) + '</div></div><div class="stat"><div class="k">Money out' + (sum.excl ? ' (excl. transfers)' : '') + '</div><div class="v out">' + money(sum.moneyOut) + '</div></div>' + (allProved ? '<div class="stat stampcell"><div class="stamp" title="Opening balance plus these transactions equals the closing balance">Reconciled<small>totals proven</small></div></div>' : needAll ? '<div class="stat stampcell"><div class="stamp warn">' + needAll + ' to check<small>see Transactions</small></div></div>' : '') + '</div>';
+      ov += insightsHtml(tx);
     }
-    if (state.transfers && state.transfers.pairs) h += '<div class="notice ok" role="status"><strong>' + state.transfers.pairs + ' transfer' + (state.transfers.pairs === 1 ? '' : 's') + ' between your accounts linked</strong> (' + money(state.transfers.total) + ' in total). They are categorised as transfers, so they are not counted as income or spending.</div>';
+    if (state.transfers && state.transfers.pairs) ov += '<div class="notice ok" role="status"><strong>' + state.transfers.pairs + ' transfer' + (state.transfers.pairs === 1 ? '' : 's') + ' between your accounts linked</strong> (' + money(state.transfers.total) + ' in total). They are categorised as transfers, so they are not counted as income or spending.</div>';
     if (multi()) {
       var accts = TS.accountSummary(tx), T = { inn: 0, out: 0, tIn: 0, tOut: 0, closing: 0, has: true };
-      h += '<details class="adjust" open data-combined><summary>All accounts together</summary><div class="scroll"><table class="cmp acct"><thead><tr><th>Account</th><th class="num">Rows</th><th class="num">Money in</th><th class="num">Money out</th><th class="num">Net</th><th class="num">Transfers in</th><th class="num">Transfers out</th><th class="num">Closing balance</th></tr></thead><tbody>' +
+      ov += '<details class="adjust" open data-combined><summary>All accounts together</summary><div class="scroll"><table class="cmp acct"><thead><tr><th>Account</th><th class="num">Rows</th><th class="num">Money in</th><th class="num">Money out</th><th class="num">Net</th><th class="num">Transfers in</th><th class="num">Transfers out</th><th class="num">Closing balance</th></tr></thead><tbody>' +
         accts.map(function (a) { T.inn += a.inn; T.out += a.out; T.tIn += a.tIn; T.tOut += a.tOut; if (a.closing == null) T.has = false; else T.closing += a.closing; return '<tr><td>' + esc(a.account) + '</td><td class="num">' + a.n + '</td><td class="num">' + money(a.inn) + '</td><td class="num">' + money(a.out) + '</td><td class="num">' + money(a.net) + '</td><td class="num">' + money(a.tIn) + '</td><td class="num">' + money(a.tOut) + '</td><td class="num">' + (a.closing == null ? '—' : money(a.closing)) + '</td></tr>'; }).join('') +
         '<tr class="total"><td>All accounts</td><td class="num">' + tx.length + '</td><td class="num">' + money(T.inn) + '</td><td class="num">' + money(T.out) + '</td><td class="num">' + money(T.inn - T.out) + '</td><td class="num">' + money(T.tIn) + '</td><td class="num">' + money(T.tOut) + '</td><td class="num">' + (T.has ? money(T.closing) : '—') + '</td></tr></tbody></table></div><p class="hint" style="margin:0 0 12px">Money in and money out leave out transfers between your own accounts. ' + (Math.abs(T.tIn - T.tOut) > 0.005 ? 'Transfers in and out differ because some links were made by hand between unequal amounts (for example a fee was taken).' : 'Transfers in and out are equal, as they should be.') + ' Use the ⇄ button on a row to link or unlink a transfer yourself.</p></details>';
     }
-    if (state.linkFrom) h += '<div class="notice" role="status">Now click ⇄ on the matching transaction in another account. <button class="linkbtn" type="button" data-linkcancel>Cancel</button></div>';
-    h += state.files.map(adjustHtml).join('') + rulesHtml();
+    if (state.linkFrom) txp += '<div class="notice" role="status">Now click ⇄ on the matching transaction in another account. <button class="linkbtn" type="button" data-linkcancel>Cancel</button></div>';
+    txp += state.files.map(adjustHtml).join('') + rulesHtml();
     if (tx.length) {
       var hasBal = tx.some(function (t) { return t.balance != null; }), limit = state.showAll ? tx.length : Math.min(tx.length, 150);
-      h += '<div class="viewopts"><label class="c"><input type="checkbox" data-view="tidy"' + (state.view.tidy ? ' checked' : '') + '> Tidy descriptions</label><label class="c"><input type="checkbox" data-view="sort"' + (state.view.sort ? ' checked' : '') + '> Sort by date</label>' + (multi() ? '<label class="c"><input type="checkbox" data-view="link"' + (state.view.link ? ' checked' : '') + '> Link transfers between my accounts</label>' : '') + (state.files.length > 1 ? '<label class="c"><input type="checkbox" data-view="dedupe"' + (state.view.dedupe ? ' checked' : '') + '> Remove duplicates across files' + (state.removed ? ' <span class="badge">' + state.removed + ' removed</span>' : '') + '</label>' : '') + '</div>';
-      h += '<div class="tablewrap"><table class="tx"><thead><tr><th class="st"></th><th>Date</th><th>Description</th>' + (multi() ? '<th class="bal">Account</th>' : '') + '<th class="bal">Category</th><th class="num">Amount</th>' + (hasBal ? '<th class="num bal">Balance</th>' : '') + '<th></th></tr></thead><tbody>';
+      txp += '<div class="viewopts"><label class="c"><input type="checkbox" data-view="tidy"' + (state.view.tidy ? ' checked' : '') + '> Tidy descriptions</label><label class="c"><input type="checkbox" data-view="sort"' + (state.view.sort ? ' checked' : '') + '> Sort by date</label>' + (multi() ? '<label class="c"><input type="checkbox" data-view="link"' + (state.view.link ? ' checked' : '') + '> Link transfers between my accounts</label>' : '') + (state.files.length > 1 ? '<label class="c"><input type="checkbox" data-view="dedupe"' + (state.view.dedupe ? ' checked' : '') + '> Remove duplicates across files' + (state.removed ? ' <span class="badge">' + state.removed + ' removed</span>' : '') + '</label>' : '') + '</div>';
+      txp += '<div class="tablewrap"><table class="tx"><thead><tr><th class="st"></th><th>Date</th><th>Description</th>' + (multi() ? '<th class="bal">Account</th>' : '') + '<th class="bal">Category</th><th class="num">Amount</th>' + (hasBal ? '<th class="num bal">Balance</th>' : '') + '<th></th></tr></thead><tbody>';
       for (var i = 0; i < limit; i++) {
         var t = tx[i];
-        h += '<tr' + (t.check === 'review' ? ' class="rev"' : '') + '><td class="st">' + (t.check === 'ok' ? '<span class="ok" title="Agrees with the running balance">✓</span>' : t.check === 'fixed' ? '<span class="ok" title="A misread digit was corrected using the running balance">✓</span>' : t.check === 'review' ? '<span class="chk" title="Could not be confirmed. Compare this row with your statement.">check</span>' : t.check === 'edited' ? '<span class="muted" title="Edited by you">edited</span>' : '') + '</td><td class="date">' + t.date + '</td><td>' + esc(shown(t)) + (t.memo ? ' <span class="muted">· ' + esc(t.memo) + '</span>' : '') + '</td>' + (multi() ? '<td class="bal muted">' + esc(t.account || '') + (t.transfer ? ' ⇄ ' + esc(t.transfer) : '') + '</td>' : '') + '<td class="bal muted">' + esc(catOf(t)) + '</td><td class="num ' + (t.amount < 0 ? 'neg' : 'pos') + '">' + money(t.amount) + '</td>' + (hasBal ? '<td class="num bal">' + (t.balance == null ? '' : money(t.balance)) + '</td>' : '') + '<td class="act">' + (multi() ? '<button class="mini' + (t.transfer ? ' on' : '') + (state.linkFrom === t._u ? ' pick' : '') + '" type="button" title="' + (t.transfer ? 'Unlink this transfer' : state.linkFrom ? 'Link to the chosen transaction' : 'Link this to a transaction in another account') + '" aria-label="Link or unlink transfer" data-link="' + t._u + '">⇄</button> ' : '') + '<button class="mini" type="button" title="Make a payee rule from this row" aria-label="Make a rule" data-rowrule="' + t._f + ':' + t._i + '">＋</button> <button class="mini" type="button" title="Edit this amount" aria-label="Edit amount" data-rowedit="' + t._f + ':' + t._i + '">✎</button> <button class="mini" type="button" title="Flip the sign of this row" aria-label="Flip sign" data-rowflip=""' + t._f + ':' + t._i + '">±</button> <button class="mini" type="button" title="Remove this row" aria-label="Remove row" data-rowdel="' + t._f + ':' + t._i + '">×</button></td></tr>';
+        txp += '<tr' + (t.check === 'review' ? ' class="rev"' : '') + '><td class="st">' + (t.check === 'ok' ? '<span class="ok" style="--i:' + Math.min(i, 16) + '" title="Agrees with the running balance">✓</span>' : t.check === 'fixed' ? '<span class="ok" title="A misread digit was corrected using the running balance">✓</span>' : t.check === 'review' ? '<span class="chk" title="Could not be confirmed. Compare this row with your statement.">check</span>' : t.check === 'edited' ? '<span class="muted" title="Edited by you">edited</span>' : '') + '</td><td class="date">' + t.date + '</td><td>' + esc(shown(t)) + (t.memo ? ' <span class="muted">· ' + esc(t.memo) + '</span>' : '') + '</td>' + (multi() ? '<td class="bal muted">' + esc(t.account || '') + (t.transfer ? ' ⇄ ' + esc(t.transfer) : '') + '</td>' : '') + '<td class="bal muted">' + esc(catOf(t)) + '</td><td class="num ' + (t.amount < 0 ? 'neg' : 'pos') + '">' + money(t.amount) + '</td>' + (hasBal ? '<td class="num bal">' + (t.balance == null ? '' : money(t.balance)) + '</td>' : '') + '<td class="act">' + (multi() ? '<button class="mini' + (t.transfer ? ' on' : '') + (state.linkFrom === t._u ? ' pick' : '') + '" type="button" title="' + (t.transfer ? 'Unlink this transfer' : state.linkFrom ? 'Link to the chosen transaction' : 'Link this to a transaction in another account') + '" aria-label="Link or unlink transfer" data-link="' + t._u + '">⇄</button> ' : '') + '<button class="mini" type="button" title="Make a payee rule from this row" aria-label="Make a rule" data-rowrule="' + t._f + ':' + t._i + '">＋</button> <button class="mini" type="button" title="Edit this amount" aria-label="Edit amount" data-rowedit="' + t._f + ':' + t._i + '">✎</button> <button class="mini" type="button" title="Flip the sign of this row" aria-label="Flip sign" data-rowflip=""' + t._f + ':' + t._i + '">±</button> <button class="mini" type="button" title="Remove this row" aria-label="Remove row" data-rowdel="' + t._f + ':' + t._i + '">×</button></td></tr>';
       }
-      h += '</tbody></table>' + (limit < tx.length ? '<div class="more"><button class="linkbtn" type="button" data-showall>Show all ' + tx.length + ' rows</button></div>' : '') + '</div>';
+      txp += '</tbody></table>' + (limit < tx.length ? '<div class="more"><button class="linkbtn" type="button" data-showall>Show all ' + tx.length + ' rows</button></div>' : '') + '</div>';
       var locked = !pro && tx.length > FREE_ROWS;
-      h += '<div class="export"><h3>Download as</h3><div class="formats" role="group" aria-label="Output format">' + FORMATS.map(function (f) { return '<button type="button" data-format="' + f.id + '" aria-pressed="' + (state.format === f.id) + '">' + f.label + (f.sub ? ' <small>' + f.sub + '</small>' : '') + '</button>'; }).join('') + '</div>' + optsHtml() +
-        '<div class="go">' + (locked
-          ? '<button class="btn big" type="button" data-unlock>Unlock all ' + tx.length + ' transactions — ' + PRICE + ' once</button><button class="btn big ghost" type="button" data-download>Download first ' + FREE_ROWS + ' free</button><p class="hint">All ' + tx.length + ' rows are shown above so you can check the result before paying. The free download includes the first ' + FREE_ROWS + '. Pro also adds a Summary sheet (totals by month and category) to Excel downloads.</p>'
-          : '<button class="btn big" type="button" data-download>Download ' + tx.length + ' transaction' + (tx.length === 1 ? '' : 's') + '</button>' + (pro ? '<span class="probadge">Pro ✓ unlimited</span>' : '<p class="hint">Free for up to ' + FREE_ROWS + ' transactions per conversion. Pro adds a Summary sheet (totals by month and category) to Excel downloads.</p>')) + '</div></div>';
+      var fmtNow = FORMATS.filter(function (f) { return f.id === state.format; })[0];
+      exp += '<h4 style="margin:0 0 12px">Choose a format</h4><div class="formats" role="group" aria-label="Output format">' + FORMATS.map(function (f) { return '<button type="button" data-format="' + f.id + '" aria-pressed="' + (state.format === f.id) + '">' + f.label + (f.sub ? ' <small>' + f.sub + '</small>' : '') + '</button>'; }).join('') + '</div>' + optsHtml();
+      bar = '<div class="go"><span class="fmt">Format: ' + esc(fmtNow.label + (fmtNow.sub ? ' ' + fmtNow.sub : '')) + ' · <button class="linkbtn" type="button" data-tab="export">change</button></span>' + (locked
+          ? '<button class="btn ghost" type="button" data-download>Download first ' + FREE_ROWS + ' free</button><button class="btn" type="button" data-unlock>Unlock all ' + tx.length + ' transactions — ' + PRICE + ' once</button><p class="hint">Every row is shown on screen so you can check the result before paying. Pro removes the ' + FREE_ROWS + '-row limit and adds a Summary sheet to Excel downloads.</p>'
+          : '<button class="btn" type="button" data-download>Download ' + tx.length + ' transaction' + (tx.length === 1 ? '' : 's') + '</button>' + (pro ? '<span class="probadge">Pro · unlimited</span>' : '')) + '</div>';
     }
-    h += '<div style="margin-top:16px">' + dropHtml(true) + '</div>';
-    root.innerHTML = h;
+    var allTabs = /[?&]alltabs/.test(location.search);
+    var tabs = [['overview', 'Overview', ''], ['tx', 'Transactions', tx.length ? String(tx.length) : ''], ['export', 'Export', '']];
+    var main = tx.length
+      ? '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (state.tab === t[0]) + '">' + t[1] + (t[2] ? '<small>' + t[2] + '</small>' : '') + '</button>'; }).join('') + '</div><div class="wb-body">' + h +
+        '<div data-panel="overview"' + (state.tab === 'overview' || allTabs ? '' : ' hidden') + '>' + ov + '</div><div data-panel="tx"' + (state.tab === 'tx' || allTabs ? '' : ' hidden') + '>' + txp + '</div><div data-panel="export"' + (state.tab === 'export' || allTabs ? '' : ' hidden') + '>' + exp + '</div></div>' + bar
+      : '<div class="wb-body">' + h + txp + (state.files.some(function (f) { return f.status === 'reading'; }) ? '<p class="hint">Reading your statement…</p>' : '') + '</div>';
+    root.innerHTML = '<div class="wb' + (state.fresh ? ' fresh' : '') + '"><aside class="wb-side">' + side + '</aside><div class="wb-main">' + main + '</div></div>';
   }
 
   /* ---------- export ---------- */
@@ -536,9 +566,10 @@
       return;
     }
     if ((el = t.closest('[data-remove]'))) { state.files = state.files.filter(function (f) { return f.id !== +el.getAttribute('data-remove'); }); render(); return; }
-    if ((el = t.closest('[data-format]'))) { state.format = el.getAttribute('data-format'); render(); return; }
+    if ((el = t.closest('[data-format]'))) { state.format = el.getAttribute('data-format'); state.tab = 'export'; render(); return; }
     if (t.closest('[data-download]')) { download(); return; }
     if (t.closest('[data-showall]')) { state.showAll = true; render(); return; }
+    if ((el = t.closest('[data-tab]'))) { state.tab = el.getAttribute('data-tab'); render(); return; }
     if (t.closest('[data-linkcancel]')) { state.linkFrom = null; render(); return; }
     if ((el = t.closest('[data-link]'))) {
       var uid = el.getAttribute('data-link'), find = function (u) { var hit = null; state.files.forEach(function (ff) { ff.txns.forEach(function (x) { if (x._u === u) hit = x; }); }); return hit; };
@@ -617,4 +648,8 @@
   window.addEventListener('drop', function (e) { e.preventDefault(); });
 
   render();
+  if (root.getAttribute('data-demo') === '1' && !/[?&]nodemo/.test(location.search)) {
+    var startDemo = function () { if (state.files.length) return; fetch(BASE + 'assets/sample-statement.pdf').then(function (r) { return r.blob(); }).then(function (b) { if (!state.files.length) addFile(new File([b], 'sample-statement.pdf', { type: 'application/pdf' }), true); }).catch(function () {}); };
+    if ('requestIdleCallback' in window) requestIdleCallback(startDemo, { timeout: 1500 }); else setTimeout(startDemo, 400);
+  }
 })();

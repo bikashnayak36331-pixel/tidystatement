@@ -144,6 +144,16 @@ eq('transfer manual + auto', [tmm.pairs, tmm.manual, tf2.map(t => t.transferHow)
 eq('account summary', TS.accountSummary(tf2), [{ account: 'Checking', n: 3, inn: 2000, out: 0, tIn: 0, tOut: 1000, net: 2000, closing: 1600 }, { account: 'Savings', n: 2, inn: 0, out: 0, tIn: 980, tOut: 0, net: 0, closing: 1380 }]);
 const xa = fflate.strFromU8(fflate.unzipSync(TS.toXLSX(tf2.map(t => ({ ...t, memo: '', ref: '', category: t.transfer ? 'Transfer between own accounts' : 'Income' })), fflate, { summary: true }))['xl/worksheets/sheet2.xml']);
 ok('xlsx by account', xa.includes('By account') && xa.includes('All accounts (transfers excluded)') && xa.includes('<v>2980</v>'), xa.slice(-600));
+const insT = [
+  { date: '2026-01-03', description: 'NETFLIX.COM 123456', amount: -15.99 }, { date: '2026-02-03', description: 'NETFLIX.COM 998877', amount: -15.99 }, { date: '2026-03-03', description: 'NETFLIX.COM 445566', amount: -17.99 },
+  { date: '2026-01-10', description: 'TESCO STORES 3344', amount: -60 }, { date: '2026-02-11', description: 'TESCO STORES 3344', amount: -140 },
+  { date: '2026-01-28', description: 'ACME PAYROLL', amount: 2000 }, { date: '2026-02-01', description: 'TO SAVINGS', amount: -500, transfer: 'Savings' }];
+const ins = TS.insights(insT);
+eq('insights totals', [ins.inn, ins.out, ins.net, ins.count], [2000, 249.97, 1750.03, 6]);
+eq('insights months', ins.months.map(m => [m.month, m.inn, m.out]), [['2026-01', 2000, 75.99], ['2026-02', 0, 155.99], ['2026-03', 0, 17.99]]);
+eq('insights categories', ins.categories.map(c => [c.name, c.total]), [['Groceries', 200], ['Subscriptions and software', 49.97]]);
+eq('insights recurring', ins.recurring.map(r => [r.name, r.n, r.typical]), [['NETFLIX.COM', 3, 15.99]]);
+eq('insights top payee', [ins.payees[0].name, ins.payees[0].total], ['TESCO STORES', 200]);
 eq('custom csv', TS.toCustomCSV(sample.slice(0, 1), { cols: ['date', 'out', 'inn', 'description', 'type'], dateFormat: 'DMONY', delimiter: ';', decimal: ',' }).split('\r\n').slice(0, 2), ['Date;Money out;Money in;Description;Type', '05-Jan-2026;4,75;;COFFEE & TEA <HOUSE> with a very long merchant name that goes on;Debit']);
 eq('custom reversed, no header', TS.toCustomCSV(sample.slice(0, 1), { cols: ['amount'], sign: 'reversed', header: false }), '4.75\r\n');
 ok('account column', TS.toCSV([{ ...sample[0], account: 'Main' }]).split('\r\n')[0].endsWith('Account'));
