@@ -254,3 +254,36 @@ dialog.modal::backdrop { background: rgba(11,16,32,.5); }
 .fresh .stamp { animation: stampin .5s .25s both cubic-bezier(.2, .9, .3, 1.2); }
 .fresh .bar span { transform-origin: left; animation: grow .5s .1s both cubic-bezier(.2, .8, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .fresh table.tx .ok, .fresh .stamp, .fresh .bar span, .spinner { animation: none; } html { scroll-behavior: auto; } }
+
+/* wider workbench, table tools, progress, small confirmations */
+.tool { width: min(1500px, calc(100vw - 32px)); margin-left: 50%; transform: translateX(-50%); position: relative; }
+.wb.wide { grid-template-columns: minmax(0, 1fr); } .wb.wide .wb-side { display: none; }
+.wide-toggle { margin-left: auto; font: inherit; font-family: var(--mono); font-size: .72rem; letter-spacing: .04em; background: none; border: 1px solid var(--rule2); border-radius: 4px; padding: 5px 9px; align-self: center; cursor: pointer; color: var(--ink2); }
+.wide-toggle:hover { border-color: var(--ink); color: var(--ink); }
+@media (max-width: 900px) { .wide-toggle { display: none; } }
+.tablewrap { max-height: min(72vh, 760px); } .wb.wide .tablewrap { max-height: calc(100vh - 250px); }
+table.tx td.desc { min-width: 220px; overflow-wrap: anywhere; }
+table.tx .acc { display: block; font-family: var(--mono); font-size: .68rem; letter-spacing: .02em; color: var(--muted); margin-top: 2px; }
+table.tx td.cat { max-width: 150px; }
+table.tx td.acct { max-width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .8rem; }
+table.tx td.empty { text-align: center; padding: 28px 10px; color: var(--muted); }
+table.tx tfoot td { position: sticky; bottom: 0; background: #f6f7f9; border-top: 1px solid var(--ink); border-bottom: 3px double var(--ink); font-weight: 650; padding: 9px 10px; }
+.tbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
+.tbar #ts-q { flex: 1 1 240px; max-width: 380px; padding: 7px 10px; }
+.seg { display: inline-flex; border: 1px solid var(--rule2); border-radius: 4px; overflow: hidden; }
+.seg button { font: inherit; font-size: .86rem; font-weight: 560; background: #fff; border: 0; border-right: 1px solid var(--rule2); padding: 7px 11px; cursor: pointer; color: var(--ink2); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.seg small { font-family: var(--mono); font-size: .7rem; opacity: .75; }
+.tbar .count { font-family: var(--mono); font-size: .74rem; color: var(--muted); margin-left: auto; }
+.progress { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 4px; background: #fafbfc; font-size: .88rem; color: var(--ink2); }
+.pbar { flex: 0 0 180px; height: 4px; background: var(--rule); border-radius: 2px; overflow: hidden; position: relative; }
+.pbar span { position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--accent); border-radius: 2px; animation: slide 1.1s ease-in-out infinite; }
+@keyframes slide { 0% { left: -40%; } 100% { left: 100%; } }
+.ptext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#ts-app.dragging .wb { outline: 2px dashed var(--accent); outline-offset: -8px; }
+#ts-app.dragging .wb::after { content: "Drop to add this statement"; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(234,238,255,.88); font-weight: 680; font-stretch: 112%; font-size: 1.3rem; color: var(--accent-ink); z-index: 5; pointer-events: none; }
+.toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 5px; font-size: .9rem; z-index: 60; box-shadow: 0 10px 30px rgba(11,16,32,.3); animation: toastin .2s both; max-width: calc(100vw - 32px); }
+.toast.out { opacity: 0; transition: opacity .4s; }
+@keyframes toastin { from { opacity: 0; transform: translate(-50%, 8px); } }
+@media (prefers-reduced-motion: reduce) { .pbar span { animation: none; width: 100%; opacity: .5; } .toast { animation: none; } }

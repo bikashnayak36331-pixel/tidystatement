@@ -377,7 +377,7 @@
       if (yMax - yMin > 12 || yMax > nowY + 1 || yMin < 1990) warnings.push('The dates run from ' + yMin + ' to ' + yMax + ', which does not look like a bank statement. The column chosen for the date is probably wrong: use “Reset to automatic” below.');
     }
     if (skipped > 10 && txns.length < skipped / 3) warnings.push('Only ' + txns.length + ' of ' + (txns.length + skipped) + ' rows could be read. The columns chosen below are probably wrong: use “Reset to automatic”, or send us the privacy-safe report.');
-    else if (skipped) warnings.push(skipped + ' row' + (skipped > 1 ? 's were' : ' was') + ' skipped (headings, totals or notes with no date or amount).');
+    else if (skipped > Math.max(12, txns.length * 0.5)) warnings.push(skipped + ' rows had no date or amount and were left out (usually headings, totals or notes).');
     // check only: a CSV already carries its signs, so count agreement with the balance without changing anything
     var recon = null, snapshot = txns.map(function (t) { return t.amount; });
     if (!opts.flip) { recon = reconcile(txns, null); txns.forEach(function (t, i) { t.amount = snapshot[i]; }); if (recon) { var agree = 0, tot = 0; for (var q = 1; q < txns.length; q++) { var pa = txns[q - 1], cu = txns[q]; if (pa.balance == null || cu.balance == null) continue; tot++; if (Math.abs(round2(cu.balance - pa.balance) - cu.amount) < 0.011 || Math.abs(round2(pa.balance - cu.balance) - pa.amount) < 0.011) agree++; } recon = tot ? { matched: agree, total: tot } : null; } }
