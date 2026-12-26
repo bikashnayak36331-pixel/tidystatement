@@ -573,7 +573,7 @@ ${toolBlock({ to: TARGET_ID[S.best[0]] })}
   const scr = [['Home', ''], ['Scanned statements', 'scanned-bank-statement-to-excel/']];
   const sfaq = [
     ['How accurate is it on scanned statements?', 'On clear, straight scans it reads the large majority of rows exactly. It does not ask you to trust that: where the statement prints a running balance, every amount is checked against the change in balance. Rows that agree get a ✓. A single misread digit is corrected from the balances on either side. Anything that still cannot be confirmed is marked “check”, so you compare only those rows with the paper.'],
-    ['Is my scan uploaded for text recognition?', 'No. The recognition engine is downloaded to your browser once (about 7 MB) and runs on your device. The scan itself never leaves it.'],
+    ['Is my scan uploaded for text recognition?', 'No. The recognition engine is downloaded to your browser once (about 5 MB) and runs on your device. The scan itself never leaves it.'],
     ['What kinds of scans work?', 'Flatbed or scanner-app scans and sharp, well-lit photos of English-language statements, as PDF, PNG or JPG. Tilted pages are straightened automatically. Blurry or shadowed photos, handwriting and other alphabets give poor results.'],
     ['What if the statement has no running balance?', 'Then amounts cannot be proven arithmetically. Rows the engine was unsure about are still marked, and you should compare the totals with the summary printed on the statement.'],
     ['Can I fix a row myself?', 'Yes. Use the ✎ button to correct an amount, ± to flip its sign and × to remove a row before you download.']

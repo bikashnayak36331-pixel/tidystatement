@@ -255,6 +255,53 @@ export const GUIDES = [
 
 export const MORE_GUIDES = [
   {
+    slug: 'convert-photo-of-bank-statement-to-excel', title: 'How to convert a photo of a bank statement to Excel',
+    desc: 'Turn a phone photo or scan of a paper statement into a spreadsheet, and know which rows to double-check.',
+    body: `
+<p>Sometimes the only copy of a statement is on paper: an old account, a statement posted to a relative, a page handed over by a client. A photo of it can still become a spreadsheet, and you do not have to retype it or proof-read every line.</p>
+<h2>Take a photo that reads well</h2>
+<ul><li>Use your phone’s <strong>document scan</strong> mode (Notes on iPhone, Google Drive or Files on Android) instead of the normal camera. It flattens the page and evens out the light.</li>
+<li>One page per image, with all four edges of the table in frame.</li>
+<li>Lay the page flat. Folds and curled corners bend the rows.</li>
+<li>Avoid shadows from your hand or phone. Daylight from the side works best.</li></ul>
+<h2>Convert it</h2>
+<ol><li>Open the <a href="{BASE}scanned-bank-statement-to-excel/">scanned statement converter</a> on the device that has the photo.</li>
+<li>Choose the image (JPG or PNG) or the scanned PDF. Text recognition runs on your device, so the photo is not uploaded.</li>
+<li>Open the <strong>Transactions</strong> tab. Rows with a blue tick agree with the statement’s running balance. Rows marked <strong>check</strong> could not be confirmed.</li>
+<li>Compare only the marked rows with the paper, and fix an amount with the ✎ button if needed.</li>
+<li>Download Excel, CSV or the format your accounting software imports.</li></ol>
+<h2>Why you only need to check the marked rows</h2>
+<p>Text recognition makes occasional mistakes: an 8 read as a 3, a missed decimal point. A bank statement carries its own answer key, though. Each line prints the balance after the transaction, so the amount must equal the change in balance from the line above. A row that passes that test is right. If one digit was misread, the balances on either side show what it should be, and it is corrected. Whatever is left is marked for you.</p>
+<p>The <strong>Overview</strong> tab then shows the proof for the whole page: opening balance, plus money in, minus money out, equals the closing balance.</p>
+<h2>When a photo will not work well</h2>
+<ul><li>Handwritten entries, such as an old passbook.</li><li>Blurry or dim photos where you struggle to read the digits yourself.</li><li>Statements that are not in English.</li><li>Statements with no running balance: they convert, but amounts cannot be proven line by line, so compare the totals.</li></ul>
+<p>If the account still has online banking, downloading the statement as a PDF is always better than photographing paper: the PDF contains the exact text.</p>` },
+  {
+    slug: 'bank-statement-ocr-without-uploading', title: 'Bank statement OCR without uploading your statement',
+    desc: 'How on-device text recognition works for scanned statements, what it can and cannot do, and how to verify the result.',
+    body: `
+<p>OCR services for bank statements normally work the same way: you upload the scan, their servers read it, you download a spreadsheet. That means a copy of your statement, with your name, account number and every transaction, sits on someone else’s computer.</p>
+<p>It does not have to. A modern browser can run the recognition itself.</p>
+<h2>How on-device OCR works</h2>
+<ol><li>The page downloads a recognition engine to your browser once, about 5 MB.</li>
+<li>Your scan is opened by that engine inside the browser tab. The image is never sent anywhere.</li>
+<li>The engine returns each word with its position on the page. Words are grouped into rows and columns to rebuild the statement’s table.</li></ol>
+<p>You can test the claim: load the <a href="{BASE}scanned-bank-statement-to-excel/">converter</a>, convert one scan so the engine is cached, switch off your internet connection, and convert another. It still works.</p>
+<h2>Accuracy: what to expect</h2>
+<p>On clear, straight scans, recognition reads nearly every row exactly. On poor scans it makes mistakes, as every OCR system does. What matters with financial data is knowing <em>which</em> rows are wrong, so TidyStatement checks each one:</p>
+<ul><li><strong>Tick:</strong> the amount equals the change in the running balance. It is correct.</li>
+<li><strong>Corrected:</strong> one digit was misread and the balances before and after pin down the true amount.</li>
+<li><strong>Check:</strong> the row could not be confirmed. A row may be missing above it, or more than one figure was misread.</li></ul>
+<p>The whole statement is then proven with one sum: opening balance + money in − money out = closing balance.</p>
+<h2>On-device or server OCR?</h2>
+<div class="scroll"><table class="cmp"><thead><tr><th></th><th>On-device</th><th>Server-based</th></tr></thead><tbody>
+<tr><td>Where the scan goes</td><td>Nowhere</td><td>The provider’s servers</td></tr>
+<tr><td>Poor scans, handwriting</td><td>Weak</td><td>Often better</td></tr>
+<tr><td>Languages</td><td>English here</td><td>Usually many</td></tr>
+<tr><td>Cost</td><td>One-time</td><td>Usually per page or monthly</td></tr>
+</tbody></table></div>
+<p>If confidentiality matters more than squeezing a result out of a bad photo, on-device is the right choice. If you have hundreds of poor scans in several languages, a server service will do better, and you should read its data policy first.</p>` },
+  {
     slug: 'how-to-open-qbo-qfx-ofx-file', title: 'How to open a QBO, QFX or OFX file without QuickBooks or Quicken',
     desc: 'Three ways to see what is inside a bank download file, and how to turn it into a spreadsheet.',
     body: `
