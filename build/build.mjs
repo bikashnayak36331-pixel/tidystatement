@@ -55,6 +55,7 @@ ${ld}
 <a class="logo" href="${BASE}">${LOGO}<span>TidyStatement</span></a>
 <nav class="nav" aria-label="Main">
 <a class="hide-xs" href="${BASE}convert/">Converters</a>
+<a class="hide-sm" href="${BASE}for/">Software</a>
 <a class="hide-sm" href="${BASE}banks/">Banks</a>
 <a class="hide-sm" href="${BASE}guides/">Guides</a>
 <a href="${BASE}pricing/">Pricing</a>
@@ -68,11 +69,11 @@ ${body}
 <div><h4>Convert</h4><ul>
 <li><a href="${BASE}convert/pdf-to-excel/">PDF to Excel</a></li><li><a href="${BASE}convert/pdf-to-csv/">PDF to CSV</a></li><li><a href="${BASE}convert/pdf-to-qbo/">PDF to QBO</a></li><li><a href="${BASE}convert/csv-to-qbo/">CSV to QBO</a></li><li><a href="${BASE}convert/csv-to-ofx/">CSV to OFX</a></li><li><a href="${BASE}convert/">All converters</a></li></ul></div>
 <div><h4>For your software</h4><ul>
-<li><a href="${BASE}convert/pdf-to-quickbooks-online/">QuickBooks Online</a></li><li><a href="${BASE}convert/pdf-to-qbo/">QuickBooks Desktop</a></li><li><a href="${BASE}convert/pdf-to-xero/">Xero</a></li><li><a href="${BASE}convert/pdf-to-qfx/">Quicken</a></li><li><a href="${BASE}convert/pdf-to-ynab/">YNAB</a></li></ul></div>
+<li><a href="${BASE}convert/pdf-to-quickbooks-online/">QuickBooks Online</a></li><li><a href="${BASE}convert/pdf-to-qbo/">QuickBooks Desktop</a></li><li><a href="${BASE}convert/pdf-to-xero/">Xero</a></li><li><a href="${BASE}convert/pdf-to-qfx/">Quicken</a></li><li><a href="${BASE}convert/pdf-to-ynab/">YNAB</a></li><li><a href="${BASE}for/">All software</a></li></ul></div>
 <div><h4>Learn</h4><ul>
 <li><a href="${BASE}guides/">Guides</a></li><li><a href="${BASE}banks/">Supported banks</a></li><li><a href="${BASE}tools/qbo-viewer/">QBO file viewer</a></li><li><a href="${BASE}tools/ofx-viewer/">OFX file viewer</a></li><li><a href="${BASE}guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a></li></ul></div>
 <div><h4>TidyStatement</h4><ul>
-<li><a href="${BASE}pricing/">Pricing</a></li><li><a href="${BASE}contact/">Contact</a></li><li><a href="${BASE}privacy/">Privacy</a></li><li><a href="${BASE}terms/">Terms</a></li></ul></div>
+<li><a href="${BASE}pricing/">Pricing</a></li><li><a href="${BASE}credit-card-statement-converter/">Credit card statements</a></li><li><a href="${BASE}use/accountants-and-bookkeepers/">For accountants</a></li><li><a href="${BASE}alternatives/online-bank-statement-converters/">Why no upload</a></li><li><a href="${BASE}contact/">Contact</a></li><li><a href="${BASE}privacy/">Privacy</a></li><li><a href="${BASE}terms/">Terms</a></li></ul></div>
 </div>
 <p class="legal">© ${new Date().getFullYear()} TidyStatement. Statements are converted in your browser and never uploaded. TidyStatement is an independent tool and is not affiliated with, endorsed by or sponsored by any bank or software company named on this site. All trademarks belong to their owners.</p>
 </div></footer>
@@ -133,7 +134,9 @@ ${steps(['<strong>Drop your statement.</strong> A PDF downloaded from online ban
 <section class="section">
 <h2>Popular conversions</h2>
 <ul class="linkgrid">${['pdf-excel', 'pdf-csv', 'pdf-qbo', 'pdf-quickbooks-online', 'pdf-xero', 'pdf-qfx', 'csv-qbo', 'csv-ofx', 'csv-qfx', 'csv-xero', 'excel-qbo', 'qfx-qbo', 'ofx-qbo', 'qbo-csv', 'qif-csv', 'pdf-ynab'].map(c => { const [f, ...t] = c.split('-'); const to = t.join('-'); return `<li><a href="${BASE}convert/${comboSlug(f, to)}/">${comboName(f, to)}</a></li>`; }).join('')}</ul>
-<p><a href="${BASE}convert/">See all converters</a> · <a href="${BASE}banks/">Browse by bank</a></p>
+<p><a href="${BASE}convert/">See all converters</a> · <a href="${BASE}banks/">Browse by bank</a> · <a href="${BASE}for/">Browse by accounting software</a> · <a href="${BASE}credit-card-statement-converter/">Credit card statements</a></p>
+<h2>Who uses it</h2>
+<ul class="linkgrid">${[['accountants-and-bookkeepers', 'Accountants and bookkeepers'], ['tax-return', 'Tax returns'], ['mortgage-and-loan-applications', 'Mortgage and loan applications'], ['landlords', 'Landlords'], ['small-business', 'Small businesses']].map(u => `<li><a href="${BASE}use/${u[0]}/">${u[1]}</a></li>`).join('')}</ul>
 </section>
 <section class="section">
 <h2>Simple pricing</h2>
@@ -275,7 +278,7 @@ ${same.length ? `<h2>Other ${esc(C.name === 'Worldwide' ? 'providers' : C.name +
     rel: 'banks/index.html', priority: '0.8',
     title: `Bank Statement Converter by Bank – ${list.length} Banks | TidyStatement`,
     desc: `Convert statements from Chase, Bank of America, Barclays, HSBC, HDFC, Commonwealth Bank, Wise and ${list.length - 7} more banks to Excel, CSV, QBO and OFX, privately in your browser.`,
-    body: `<div class="wrap"><section class="hero">${crumbs([['Home', ''], ['Banks', 'banks/']])}<h1>Convert statements from your bank</h1><p class="lead">TidyStatement does not use bank-specific templates: it reads the dated rows and amounts in any text-based statement. These pages set sensible defaults for each bank’s country, such as date order and currency. If your bank is not listed, the <a href="${BASE}">main converter</a> works the same way.</p></section>${groups}</div>`
+    body: `<div class="wrap"><section class="hero">${crumbs([['Home', ''], ['Banks', 'banks/']])}<h1>Convert statements from your bank</h1><p class="lead">TidyStatement does not use bank-specific templates: it reads the dated rows and amounts in any text-based statement. These pages set sensible defaults for each bank’s country, such as date order and currency. If your bank is not listed, the <a href="${BASE}">main converter</a> works the same way.</p></section><ul class="linkgrid">${Object.keys(COUNTRIES).filter(c => c !== 'GL' && byC[c]).map(c => `<li><a href="${BASE}country/${slugify(COUNTRIES[c].name)}/">${esc(COUNTRIES[c].name)}</a></li>`).join('')}</ul>${groups}</div>`
   }));
   return list.length;
 }
@@ -456,6 +459,106 @@ ${faqHtml(faqs)}
   }
 }
 
+/* ---------- software, use cases, alternatives, countries ---------- */
+const SOFTWARE = {
+  'quickbooks-online': { name: 'QuickBooks Online', accepts: 'CSV, QBO, QFX, OFX and TXT', best: ['quickbooks-online', 'qbo'], path: 'Transactions → Bank transactions → Link account → Upload from file', note: 'The CSV must have three or four columns only (Date, Description, Amount, or separate Credit and Debit). Extra columns, totals rows and currency symbols make the upload fail. A .qbo file avoids the column-mapping step entirely.' },
+  'quickbooks-desktop': { name: 'QuickBooks Desktop', accepts: 'only .qbo Web Connect files', best: ['qbo'], path: 'File → Utilities → Import → Web Connect Files', note: 'QuickBooks Desktop cannot import a bank CSV or PDF. The .qbo file must carry a bank ID that QuickBooks recognises, and each transaction needs a unique ID so re-imports do not duplicate. Versions past their supported window refuse all Web Connect files.' },
+  xero: { name: 'Xero', accepts: 'CSV, OFX and QIF', best: ['xero', 'ofx'], path: 'Accounting → Bank accounts → Manage account → Import a Statement', note: 'Xero wants one signed Amount column and a date in your organisation’s format. CSV lines have no unique ID, so importing overlapping periods creates duplicates; OFX avoids that.' },
+  quicken: { name: 'Quicken', accepts: 'QFX (Web Connect), and QIF with restrictions', best: ['qfx', 'qif'], path: 'File → File Import → Web Connect (.QFX) File', note: 'Current Quicken for Windows only allows QIF imports into certain account types, so QFX is the reliable route for bank and card accounts. Quicken checks the bank ID inside the QFX file.' },
+  wave: { name: 'Wave', accepts: 'CSV and common bank formats such as OFX, QFX and QBO', best: ['csv', 'ofx'], path: 'Accounting → Transactions → More → Upload a bank statement', note: 'Wave asks you to map the date, description and amount columns for CSV uploads. A clean file with one signed amount column maps without errors.' },
+  'zoho-books': { name: 'Zoho Books', accepts: 'CSV, TSV, OFX, QIF and CAMT.053', best: ['csv', 'ofx'], path: 'Banking → select the account → Import Statement', note: 'Zoho Books lets you map columns for CSV files and choose the date format. Pick the date format in TidyStatement first so both sides agree.' },
+  freeagent: { name: 'FreeAgent', accepts: 'OFX, QIF and CSV', best: ['ofx', 'csv'], path: 'Banking → Bank Accounts → select the account → Upload a Statement', note: 'FreeAgent’s CSV format is strict: three columns in a fixed order with day-first dates. OFX is the least error-prone upload.' },
+  sage: { name: 'Sage Accounting', accepts: 'CSV, OFX and QIF', best: ['ofx', 'csv'], path: 'Banking → select the account → Connect Bank → Import Statement', note: 'Sage expects money out as negative amounts in a single column, or separate paid-in and paid-out columns that you map during import.' },
+  myob: { name: 'MYOB', accepts: 'OFX, QFX, QBO, QIF and OFC', best: ['ofx', 'qif'], path: 'Banking → Bank transactions → Import statement', note: 'MYOB does not import a plain bank CSV as a statement, so convert to OFX or QIF first.' },
+  gnucash: { name: 'GnuCash', accepts: 'OFX/QFX, QIF and CSV', best: ['ofx', 'qif'], path: 'File → Import → Import OFX/QFX', note: 'OFX imports carry transaction IDs, so GnuCash can detect rows it has already imported. CSV needs a column-mapping step every time.' },
+  ynab: { name: 'YNAB', accepts: 'CSV in its own layout, OFX, QFX and QIF', best: ['ynab', 'ofx'], path: 'Open the account → File Import', note: 'YNAB’s CSV needs Date, Payee, Memo, Outflow and Inflow columns. Splitting one amount into outflow and inflow is the step most bank exports get wrong.' }
+};
+const USES = {
+  'accountants-and-bookkeepers': { h: 'Bank statement converter for accountants and bookkeepers', lead: 'Turn the PDF statements clients send you into files your ledger imports, without uploading client data to a third party.', pts: [['Client confidentiality', 'Statements are converted inside your browser. Nothing is sent to us, so there is no extra processor to add to your engagement letter or data-protection register.'], ['Any client, any bank', 'There are no bank templates to buy. The reader finds dated rows and amounts in any text-based statement and checks them against the running balance.'], ['A year at a time', 'Drop twelve monthly statements together, sort by date, drop overlaps and export one QBO, OFX, Xero or Excel file.'], ['One fixed cost', 'A licence is $19 once per person, not per page or per client.']] },
+  'tax-return': { h: 'Bank statements to a spreadsheet for your tax return', lead: 'Combine a tax year of statements into one sorted Excel file with categories, ready for you or your accountant.', pts: [['The whole year in one sheet', 'Add every statement for the year at once. Rows are sorted by date and repeated rows from overlapping statements are removed.'], ['Categories as a starting point', 'Each row gets a category such as fuel, software, rent or bank fees. With Pro, a Summary sheet totals each month and category.'], ['Private', 'Your statements stay on your device. Only the finished spreadsheet goes to your accountant.'], ['Check before you rely on it', 'Totals are shown on screen and rows are checked against the statement’s running balance where it prints one.']] },
+  'mortgage-and-loan-applications': { h: 'Bank statement converter for mortgage and loan applications', lead: 'Brokers, underwriters and applicants: get statement transactions into Excel to total income, spot regular payments and answer lender questions.', pts: [['Income and outgoings at a glance', 'Money in and money out are totalled, and the Excel Summary sheet (Pro) breaks them down by month and category.'], ['Several months, one file', 'Add three, six or twelve months of statements together and export a single sorted workbook.'], ['Sensitive documents stay local', 'Applicants’ statements are not uploaded anywhere, which keeps them out of yet another system.'], ['Original PDFs still matter', 'Lenders usually want the original statements too. The spreadsheet is for analysis, not a replacement.']] },
+  landlords: { h: 'Bank statement converter for landlords', lead: 'Pull rent received, repairs, insurance and mortgage payments out of your statements and into a spreadsheet for your rental accounts.', pts: [['Rent in, costs out', 'Every transaction is listed with money in and money out in separate columns, ready to filter by tenant or property.'], ['A full tax year', 'Combine the year’s statements into one file sorted by date.'], ['Works with a personal account', 'If rental payments run through a personal account, export everything and mark the rental rows. Use the × button to drop rows you do not need.'], ['No subscription', 'You need this a few times a year, so it is priced once: $19.']] },
+  'small-business': { h: 'Bank statement converter for small businesses', lead: 'Catching up on bookkeeping, switching accounting software or missing a bank feed? Convert the statements and import them.', pts: [['Catch-up bookkeeping', 'Bank feeds rarely go back more than a few months. PDF statements for any period convert to QBO, OFX or CSV your software imports.'], ['Switching software', 'Read QBO, QFX, OFX or QIF exports from the old system and write the format the new one wants.'], ['Card accounts too', 'Credit card statements convert the same way. Tick “Flip signs” so purchases are negative.'], ['No one else sees your books', 'The conversion runs on your own computer.']] }
+};
+const ALTS = {
+  docuclipper: { name: 'DocuClipper', kind: 'a cloud service that extracts data from uploaded statements using OCR, sold on subscription plans', better: 'you work with scanned or photographed statements, need invoices and receipts processed too, or want team accounts and integrations' },
+  moneythumb: { name: 'MoneyThumb', kind: 'a family of statement converters sold as separate products for specific format pairs', better: 'you need scanned statements read with OCR or want an installed desktop program' },
+  propersoft: { name: 'ProperSoft', kind: 'desktop conversion software for Windows and Mac, licensed per product', better: 'you prefer an installed application and convert large batches on one machine' },
+  'online-bank-statement-converters': { name: 'online bank statement converters', kind: 'websites where you upload a statement and download a spreadsheet, usually priced by page or by monthly plan', better: 'your statements are scans that need OCR' }
+};
+function morePages() {
+  const softKeys = Object.keys(SOFTWARE);
+  for (const k of softKeys) {
+    const S = SOFTWARE[k], slug = `for/${k}/`, cr = [['Home', ''], ['Software', 'for/'], [S.name, slug]];
+    const faqs = [
+      [`What file formats does ${S.name} import?`, `${S.name} accepts ${S.accepts}. Check the import screen of your own version, as supported formats change between editions.`],
+      [`Can ${S.name} import a PDF bank statement?`, `No. A PDF has no rows or columns to import. Convert the PDF here first, then import the resulting file.`],
+      ['Is my statement uploaded?', 'No. The conversion runs in your browser and the file never leaves your device.'],
+      ['What does it cost?', 'Free for statements of up to 20 transactions. Unlimited use is $19 once, with no subscription.']
+    ];
+    write(slug + 'index.html', layout({ rel: slug + 'index.html', tool: true, priority: '0.9',
+      title: `Import a Bank Statement into ${S.name} – Convert PDF or CSV First | TidyStatement`,
+      desc: `Convert a PDF or CSV bank statement into a file ${S.name} imports. Runs in your browser, nothing uploaded. Free for up to 20 transactions.`,
+      jsonld: [crumbLd(cr), faqLd(faqs)],
+      body: `<div class="wrap"><section class="hero">${crumbs(cr)}<h1>Import a bank statement into ${esc(S.name)}</h1><p class="lead">${esc(S.name)} accepts ${esc(S.accepts)}. Convert your PDF or CSV statement into the right file here, then import it. The conversion runs in your browser, so the statement is never uploaded.</p>${ticks}</section>
+${toolBlock({ to: TARGET_ID[S.best[0]] })}
+<section class="section prose"><h2>How to do it</h2>${steps(['<strong>Drop your statement above.</strong> A PDF downloaded from online banking, or a CSV or Excel export.', '<strong>Check the preview.</strong> Money out should be negative and money in positive. For credit card statements tick “Flip signs”.', `<strong>Download ${esc(FORMATS[S.best[0]].name)}.</strong> It is already selected on this page.`, `<strong>Import it.</strong> In ${esc(S.name)} go to ${esc(S.path)} and choose the file.`])}
+<p class="muted">Menu names can differ slightly between versions.</p>
+<h2>What ${esc(S.name)} is strict about</h2><p>${S.note}</p>
+<h2>Best formats for ${esc(S.name)}</h2><ul class="linkgrid">${S.best.flatMap(t => [`<li><a href="${BASE}convert/pdf-to-${t}/">PDF to ${esc(FORMATS[t].name)}</a></li>`, `<li><a href="${BASE}convert/csv-to-${t}/">CSV to ${esc(FORMATS[t].name)}</a></li>`]).filter((x, i, a) => a.indexOf(x) === i && !x.includes('csv-to-csv')).join('')}</ul>
+<h2>Questions</h2>${faqHtml(faqs)}
+<h2>Other software</h2><ul class="linkgrid">${softKeys.filter(o => o !== k).map(o => `<li><a href="${BASE}for/${o}/">${esc(SOFTWARE[o].name)}</a></li>`).join('')}</ul>
+<p class="muted">TidyStatement is independent and not affiliated with the maker of ${esc(S.name)}.</p></section></div>` }));
+  }
+  write('for/index.html', layout({ rel: 'for/index.html', priority: '0.8', title: 'Import Bank Statements into Your Accounting Software | TidyStatement', desc: 'Which file your accounting software imports, and how to convert a PDF or CSV bank statement into it: QuickBooks, Xero, Quicken, Wave, Zoho Books, FreeAgent, Sage, MYOB, GnuCash and YNAB.',
+    body: `<div class="wrap"><section class="hero">${crumbs([['Home', ''], ['Software', 'for/']])}<h1>Import bank statements into your software</h1><p class="lead">Each program accepts different files. Pick yours to see what it imports and convert your statement into it.</p></section><ul class="cards">${softKeys.map(k => `<li class="card"><h3><a href="${BASE}for/${k}/">${esc(SOFTWARE[k].name)}</a></h3><p>Imports ${esc(SOFTWARE[k].accepts)}.</p></li>`).join('')}</ul><h2>By situation</h2><ul class="linkgrid">${Object.keys(USES).map(k => `<li><a href="${BASE}use/${k}/">${esc(USES[k].h.replace('Bank statement converter for ', 'For ').replace('Bank statements to a spreadsheet for your tax return', 'For your tax return'))}</a></li>`).join('')}</ul></div>` }));
+
+  for (const k of Object.keys(USES)) {
+    const Uc = USES[k], slug = `use/${k}/`, cr = [['Home', ''], [Uc.h, slug]];
+    const faqs = [COMMON_FAQ[0], COMMON_FAQ[2], COMMON_FAQ[3], COMMON_FAQ[1]];
+    write(slug + 'index.html', layout({ rel: slug + 'index.html', tool: true, priority: '0.8', title: `${Uc.h} | TidyStatement`, desc: `${Uc.lead} Runs in your browser; statements are never uploaded.`, jsonld: [crumbLd(cr), faqLd(faqs)],
+      body: `<div class="wrap"><section class="hero">${crumbs(cr)}<h1>${esc(Uc.h)}</h1><p class="lead">${esc(Uc.lead)}</p>${ticks}</section>${toolBlock({ to: 'xlsx' })}<section class="section"><ul class="cards">${Uc.pts.map(p => `<li class="card"><h3>${esc(p[0])}</h3><p>${esc(p[1])}</p></li>`).join('')}</ul><div class="prose"><h2>How it works</h2>${steps(['<strong>Add the statements.</strong> PDF, CSV or Excel, one or many.', '<strong>Check the rows.</strong> Tick “Sort by date” and “Tidy descriptions” if you want them. Overlapping rows across files are removed.', '<strong>Download.</strong> Excel for analysis, or the format your accounting software imports.'])}<p>Related: <a href="${BASE}guides/merge-multiple-bank-statements-into-one-excel-file/">merging several statements</a> · <a href="${BASE}for/">importing into your software</a> · <a href="${BASE}pricing/">pricing</a></p><h2>Questions</h2>${faqHtml(faqs)}</div></section></div>` }));
+  }
+
+  for (const k of Object.keys(ALTS)) {
+    const A = ALTS[k], slug = `alternatives/${k}/`, generic = k === 'online-bank-statement-converters';
+    const title = generic ? 'A Private Alternative to Online Bank Statement Converters' : `${A.name} Alternative: Convert Statements Without Uploading Them`;
+    const cr = [['Home', ''], [generic ? 'Alternative to online converters' : `${A.name} alternative`, slug]];
+    write(slug + 'index.html', layout({ rel: slug + 'index.html', tool: true, priority: '0.7', title: `${title} | TidyStatement`, desc: `Looking for an alternative to ${A.name}? TidyStatement converts bank statements in your browser, with no upload, no account and a $19 one-time price.`, jsonld: [crumbLd(cr)],
+      body: `<div class="wrap"><section class="hero">${crumbs(cr)}<h1>${esc(title)}</h1><p class="lead">${generic ? 'Most online converters are' : esc(A.name) + ' is'} ${esc(A.kind)}. TidyStatement takes a different approach: the statement is converted inside your browser and never leaves your device, and you pay once.</p>${ticks}</section>${toolBlock({ to: 'xlsx' })}
+<section class="section prose"><h2>How TidyStatement differs</h2><div class="scroll"><table class="cmp"><thead><tr><th></th><th>TidyStatement</th></tr></thead><tbody>
+<tr><td>Where your statement is processed</td><td>In your browser, on your device. No upload.</td></tr>
+<tr><td>Account or installation</td><td>Neither. Open the page and drop a file.</td></tr>
+<tr><td>Price</td><td>Free up to 20 transactions per conversion; $19 once for unlimited.</td></tr>
+<tr><td>Formats</td><td>Reads PDF, CSV, Excel, OFX, QFX, QBO, QIF. Writes Excel, CSV, QBO, QFX, OFX, QIF, Xero, QuickBooks Online and YNAB layouts.</td></tr>
+<tr><td>Accuracy check</td><td>Each row is verified against the statement’s running balance where one is printed.</td></tr>
+<tr><td>Scanned statements (OCR)</td><td>Not supported yet.</td></tr></tbody></table></div>
+<h2>When ${generic ? 'an upload-based converter' : esc(A.name)} is the better choice</h2><p>Choose ${generic ? 'one of them' : esc(A.name)} if ${esc(A.better)}. TidyStatement reads the text inside downloaded PDF statements; it cannot read a photograph of a page.</p>
+<h2>When TidyStatement is the better choice</h2><ul><li>You are not allowed, or not willing, to upload statements to a third party.</li><li>You convert statements now and then and do not want a subscription.</li><li>Your statements are PDFs downloaded from online banking, or CSV exports.</li><li>You want to see the full result before paying anything.</li></ul>
+<p class="muted">Descriptions of other products are general and based on public information in December 2026. Check their websites for current features and prices. TidyStatement is not affiliated with ${generic ? 'any of them' : esc(A.name)}.</p></section></div>` }));
+  }
+
+  const CN = { US: 'the United States', UK: 'the UK', CA: 'Canada', AU: 'Australia', NZ: 'New Zealand', IN: 'India', EU: 'Europe', SG: 'Singapore', HK: 'Hong Kong', AE: 'the UAE', ZA: 'South Africa' };
+  const blist = BANKS.map(([name, cc]) => ({ name, cc, slug: slugify(name) }));
+  for (const cc of Object.keys(CN)) {
+    const C = COUNTRIES[cc], slug = `country/${slugify(C.name)}/`, mine = blist.filter(b => b.cc === cc), cr = [['Home', ''], ['Banks', 'banks/'], [C.name, slug]];
+    const faqs = [[`Which banks in ${CN[cc]} does it work with?`, `Any bank that lets you download a text-based PDF statement or a CSV export, including ${mine.slice(0, 5).map(b => b.name).join(', ')}. There are no bank-specific templates.`], COMMON_FAQ[0], COMMON_FAQ[2]];
+    write(slug + 'index.html', layout({ rel: slug + 'index.html', tool: true, priority: '0.8', title: `Bank Statement Converter for ${CN[cc].replace(/^the /, '')} – PDF to Excel, CSV, ${FORMATS[C.soft[0]].name} | TidyStatement`, desc: `Convert bank statements from ${mine.slice(0, 4).map(b => b.name).join(', ')} and other banks in ${CN[cc]} to Excel, CSV and accounting formats. Private: runs in your browser.`, jsonld: [crumbLd(cr), faqLd(faqs)],
+      body: `<div class="wrap"><section class="hero">${crumbs(cr)}<h1>Bank statement converter for ${esc(CN[cc])}</h1><p class="lead">Convert PDF and CSV statements from banks in ${esc(CN[cc])} to Excel, CSV and the formats ${esc(C.softNames)} import. Statements are read in your browser and never uploaded.</p>${ticks}</section>${toolBlock({ to: TARGET_ID[C.soft[0]], order: C.order, currency: C.currency })}
+<section class="section prose"><h2>Set up for statements from ${esc(CN[cc])}</h2><ul><li><strong>Dates</strong> like ${C.dateEx}; ambiguous dates are read ${C.order === 'DMY' ? 'day first' : 'month first'} on this page.</li><li><strong>Columns</strong> such as ${C.cols}.</li><li><strong>Currency</strong> ${C.currency} by default for QBO, QFX and OFX files.</li></ul>
+<h2>Banks</h2><ul class="linkgrid">${mine.map(b => `<li><a href="${BASE}bank/${b.slug}/">${esc(b.name)}</a></li>`).join('')}</ul>
+<h2>Popular conversions</h2><ul class="linkgrid">${C.soft.map(t => `<li><a href="${BASE}convert/pdf-to-${t}/">PDF to ${esc(FORMATS[t].name)}</a></li>`).join('')}</ul><h2>Questions</h2>${faqHtml(faqs)}</section></div>` }));
+  }
+
+  const ccr = [['Home', ''], ['Credit card statement converter', 'credit-card-statement-converter/']];
+  const cfaq = [['Why are the amounts the wrong way round?', 'Card statements show purchases as positive numbers. Accounting software expects purchases on a card account to be negative. Tick “Flip signs” under Adjust and they are reversed.'], ['Which account type should I choose for QBO or QFX?', 'Credit card. The file is then written with a credit card account block, which QuickBooks and Quicken need to offer your card accounts during import.'], COMMON_FAQ[0], COMMON_FAQ[2]];
+  write('credit-card-statement-converter/index.html', layout({ rel: 'credit-card-statement-converter/index.html', tool: true, priority: '0.9', title: 'Credit Card Statement Converter – PDF to Excel, CSV, QBO | TidyStatement', desc: 'Convert a credit card statement PDF to Excel, CSV, QBO, QFX or OFX. Flip signs for accounting software. Runs in your browser, nothing uploaded.', jsonld: [crumbLd(ccr), faqLd(cfaq)],
+    body: `<div class="wrap"><section class="hero">${crumbs(ccr)}<h1>Credit card statement converter</h1><p class="lead">Turn a credit card statement PDF into Excel, CSV, QBO, QFX or OFX. Purchases, payments and refunds are picked out, and one tick flips the signs for your accounting software. The statement is never uploaded.</p>${ticks}</section>${toolBlock({ to: 'xlsx' })}
+<section class="section prose"><h2>How to convert a card statement</h2>${steps(['<strong>Drop the statement PDF.</strong> Use the file downloaded from your card provider, not a scan.', '<strong>Flip the signs if needed.</strong> If purchases show in green as positive, open Adjust and tick “Flip signs” so spending is negative and payments are positive.', '<strong>Choose the format.</strong> For QBO, QFX or OFX set Account type to Credit card. For analysis choose Excel.'])}
+<p>Statements with a transaction date and a posting date use the first date on each line. Lines marked CR are treated as credits.</p>
+<p>More detail: <a href="${BASE}guides/credit-card-statement-to-quickbooks/">getting a card statement into QuickBooks or Xero</a>. Card providers: ${blist.filter(b => BANKS.find(x => x[0] === b.name)[2] === 'card').map(b => `<a href="${BASE}bank/${b.slug}/">${esc(b.name)}</a>`).join(', ')}.</p><h2>Questions</h2>${faqHtml(cfaq)}</section></div>` }));
+}
+
 function extras(bankCount) {
   const sm = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${u.loc}</loc><lastmod>${TODAY}</lastmod><priority>${u.priority}</priority></url>`).join('\n')}\n</urlset>\n`;
   write('sitemap.xml', sm);
@@ -476,6 +579,10 @@ function extras(bankCount) {
 - [Converter](${SITE}): the tool
 - [All converters](${SITE}convert/): one page per format pair, e.g. [PDF to Excel](${SITE}convert/pdf-to-excel/), [PDF to QBO](${SITE}convert/pdf-to-qbo/), [CSV to QBO](${SITE}convert/csv-to-qbo/), [CSV to OFX](${SITE}convert/csv-to-ofx/)
 - [Banks](${SITE}banks/): pages with country defaults for ${bankCount} banks
+- [By accounting software](${SITE}for/): what QuickBooks, Xero, Quicken, Wave, Zoho Books, FreeAgent, Sage, MYOB, GnuCash and YNAB import, and how to convert a statement for each
+- [Credit card statements](${SITE}credit-card-statement-converter/)
+- [File viewers](${SITE}tools/qbo-viewer/): open QBO, QFX, OFX and QIF files in the browser
+- [For accountants and bookkeepers](${SITE}use/accountants-and-bookkeepers/)
 - [Pricing](${SITE}pricing/)
 
 ## Guides
@@ -484,6 +591,6 @@ ${GUIDES.map(g => `- [${g.title}](${SITE}guides/${g.slug}/): ${g.desc}`).join('\
   fs.writeFileSync(path.join(ROOT, 'build', 'urls.json'), JSON.stringify(urls.map(u => u.loc), null, 0));
 }
 
-home(); converters(); const n = banks(); viewers(); bankTargets(); guides(); staticPages(); extras(n);
+home(); converters(); const n = banks(); viewers(); bankTargets(); morePages(); guides(); staticPages(); extras(n);
 if (CFG.cname) fs.writeFileSync(path.join(ROOT, 'CNAME'), CFG.cname + '\n');
 console.log(`built ${urls.length} indexable pages (${n} banks) with asset version ${V}`);

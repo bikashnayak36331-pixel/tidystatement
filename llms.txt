@@ -12,6 +12,10 @@
 - [Converter](https://tidystatement.app/): the tool
 - [All converters](https://tidystatement.app/convert/): one page per format pair, e.g. [PDF to Excel](https://tidystatement.app/convert/pdf-to-excel/), [PDF to QBO](https://tidystatement.app/convert/pdf-to-qbo/), [CSV to QBO](https://tidystatement.app/convert/csv-to-qbo/), [CSV to OFX](https://tidystatement.app/convert/csv-to-ofx/)
 - [Banks](https://tidystatement.app/banks/): pages with country defaults for 123 banks
+- [By accounting software](https://tidystatement.app/for/): what QuickBooks, Xero, Quicken, Wave, Zoho Books, FreeAgent, Sage, MYOB, GnuCash and YNAB import, and how to convert a statement for each
+- [Credit card statements](https://tidystatement.app/credit-card-statement-converter/)
+- [File viewers](https://tidystatement.app/tools/qbo-viewer/): open QBO, QFX, OFX and QIF files in the browser
+- [For accountants and bookkeepers](https://tidystatement.app/use/accountants-and-bookkeepers/)
 - [Pricing](https://tidystatement.app/pricing/)
 
 ## Guides
