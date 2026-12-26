@@ -1,0 +1,134 @@
+// Run: node tests/core.test.mjs   (needs pdfjs-dist and fflate resolvable; see tests/README)
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const require = createRequire(import.meta.url);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const TS = require('../assets/core.js');
+const NM = process.env.TS_NODE_MODULES || path.join(here, '..', 'node_modules');
+const fflate = require(path.join(NM, 'fflate'));
+
+let pass = 0, fail = 0;
+function eq(name, got, want) {
+  const a = JSON.stringify(got), b = JSON.stringify(want);
+  if (a === b) pass++; else { fail++; console.log('FAIL', name, '\n   got ', a.slice(0, 400), '\n   want', b.slice(0, 400)); }
+}
+function ok(name, cond, extra) { if (cond) pass++; else { fail++; console.log('FAIL', name, extra || ''); } }
+
+// --- amounts
+eq('amt us', TS.parseAmount('1,234.56'), 1234.56);
+eq('amt eu', TS.parseAmount('1.234,56'), 1234.56);
+eq('amt neg', TS.parseAmount('-45.00'), -45);
+eq('amt trailing minus', TS.parseAmount('45.00-'), -45);
+eq('amt parens', TS.parseAmount('($45.00)'), -45);
+eq('amt currency', TS.parseAmount('£ 1,000.00'), 1000);
+eq('amt indian', TS.parseAmount('₹1,23,456.78'), 123456.78);
+eq('amt comma decimal', TS.parseAmount('45,5'), 45.5);
+eq('amt thousands only', TS.parseAmount('1,234'), 1234);
+eq('amt swiss', TS.parseAmount("1'234.50"), 1234.5);
+eq('amt text', TS.parseAmount('abc'), null);
+eq('amt cr', TS.parseAmountEx('24.00 CR').cr, true);
+
+// --- dates
+const D = (s, o, y) => { const d = TS.parseDate(s, o, y); return d ? `${d.y}-${d.m}-${d.d}` : null; };
+eq('date iso', D('2026-01-05'), '2026-1-5');
+eq('date iso time', D('2026-01-05T10:22:00Z'), '2026-1-5');
+eq('date mdy', D('01/05/2026', 'MDY'), '2026-1-5');
+eq('date dmy', D('05/01/2026', 'DMY'), '2026-1-5');
+eq('date forced swap', D('25/01/2026', 'MDY'), '2026-1-25');
+eq('date 2-digit year', D('1/5/26', 'MDY'), '2026-1-5');
+eq('date d mon y', D('05 Jan 2026'), '2026-1-5');
+eq('date d-mon-yy', D('05-Jan-26'), '2026-1-5');
+eq('date mon d, y', D('January 5, 2026'), '2026-1-5');
+eq('date mon d no year', D('Jan 05', 'MDY', 2025), '2025-1-5');
+eq('date dots', D('05.01.2026', 'DMY'), '2026-1-5');
+eq('date compact', D('20260105'), '2026-1-5');
+eq('date bad', D('hello'), null);
+eq('date not amount', D('12.50'), null);
+eq('order dmy', TS.detectDateOrder(['13/01/2026', '02/01/2026']).order, 'DMY');
+eq('order mdy', TS.detectDateOrder(['01/13/2026', '01/02/2026']).order, 'MDY');
+eq('order unsure', TS.detectDateOrder(['01/02/2026', '03/04/2026']).sure, false);
+
+// --- CSV layouts
+function csv(text, opts) { const rows = TS.parseCSV(text); const an = TS.analyzeTable(rows); return { an, ...TS.buildTransactions(rows, an, opts) }; }
+let r = csv('Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #\nDEBIT,01/05/2026,"COFFEE HOUSE, NYC",-4.75,DEBIT_CARD,1200.10,\nCREDIT,01/06/2026,PAYROLL,2000.00,ACH_CREDIT,3200.10,\n');
+eq('csv signed', r.txns.map(t => [t.date, t.description, t.amount, t.balance]), [['2026-01-05', 'COFFEE HOUSE, NYC', -4.75, 1200.1], ['2026-01-06', 'PAYROLL', 2000, 3200.1]]);
+r = csv('Date;Buchungstext;Betrag;Saldo\n05.01.2026;Miete Januar;-1.250,00;3.400,50\n06.01.2026;Gehalt;2.800,00;6.200,50\n');
+eq('csv german', r.txns.map(t => [t.date, t.amount, t.balance]), [['2026-01-05', -1250, 3400.5], ['2026-01-06', 2800, 6200.5]]);
+r = csv('Account statement\nGenerated 2026-02-01\n\nDate,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance\n13/04/26,UPI-RAVI KUMAR,0000412345,13/04/26,1250.00,,151090.75\n14/04/26,NEFT SALARY,N1042612,14/04/26,,85000.00,236090.75\n');
+eq('csv debit/credit + preamble', r.txns.map(t => [t.date, t.amount]), [['2026-04-13', -1250], ['2026-04-14', 85000]]);
+eq('csv header index', r.an.headerIndex, 2);
+r = csv('Date,Description,Amount,Transaction Type\n01/05/2026,Coffee,4.75,Debit\n01/06/2026,Salary,2000.00,Credit\n01/07/2026,Fuel,40.00,Debit\n');
+eq('csv type column signs', r.txns.map(t => t.amount), [-4.75, 2000, -40]);
+r = csv('01/05/2026,Coffee,-4.75\n01/06/2026,Salary,2000.00\n01/17/2026,Fuel,-40.00\n');
+eq('csv no header', r.txns.map(t => [t.date, t.description, t.amount]), [['2026-01-05', 'Coffee', -4.75], ['2026-01-06', 'Salary', 2000], ['2026-01-17', 'Fuel', -40]]);
+r = csv('Transaction Date\tPayee\tMemo\tAmount\n2026-01-05\tCoffee House\tcard 1234\t-4.75\n');
+eq('csv tab + payee/memo', r.txns.map(t => [t.description, t.memo, t.amount]), [['Coffee House', 'card 1234', -4.75]]);
+r = csv('Date,Description,Money Out,Money In,Balance\n05 Jan 2026,TESCO,62.18,,1142.38\n12 Jan 2026,SALARY,,2480.33,3622.71\n');
+eq('csv uk', r.txns.map(t => [t.date, t.amount]), [['2026-01-05', -62.18], ['2026-01-12', 2480.33]]);
+r = csv('Date,Description,Amount\n01/05/2026,Coffee,4.75\n', { flip: true });
+eq('csv flip', r.txns[0].amount, -4.75);
+r = csv('Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n2026-01-05 10:00:01,2026-01-05 10:00:03,To John,-20.00,0.00,EUR,COMPLETED,80.00\n');
+eq('csv fintech', r.txns.map(t => [t.date, t.description, t.amount, t.balance]), [['2026-01-05', 'To John', -20, 80]]);
+
+// --- OFX / QIF round trip
+const sample = [
+  { date: '2026-01-05', description: 'COFFEE & TEA <HOUSE> with a very long merchant name that goes on', memo: '', amount: -4.75, balance: 100, ref: '' },
+  { date: '2026-01-06', description: 'PAYROLL', memo: 'ACME', amount: 2000, balance: 2100, ref: '' },
+  { date: '2026-01-07', description: 'CHECK', memo: '', amount: -150, balance: 1950, ref: '1042' }
+];
+const qbo = TS.toOFX(sample, { kind: 'qbo', acctType: 'CHECKING', intuBid: '3000' });
+ok('qbo header', qbo.startsWith('OFXHEADER:100\r\nDATA:OFXSGML'));
+ok('qbo bid', qbo.includes('<INTU.BID>3000'));
+ok('qbo escapes', qbo.includes('COFFEE &amp; TEA &lt;HOUSE&gt;'));
+ok('qbo name max 32', qbo.split('\r\n').filter(l => l.startsWith('<NAME>')).every(l => l.length <= 6 + 32 + 10));
+ok('qbo check', qbo.includes('<TRNTYPE>CHECK') && qbo.includes('<CHECKNUM>1042'));
+ok('qbo ledger', qbo.includes('<BALAMT>1950.00'));
+const back = TS.parseOFX(qbo).txns;
+eq('ofx round trip', back.map(t => [t.date, t.amount]), sample.map(t => [t.date, t.amount]));
+const ids = qbo.split('\r\n').filter(l => l.startsWith('<FITID>'));
+ok('fitid unique', new Set(ids).size === ids.length);
+ok('ofx no bid', !TS.toOFX(sample, { kind: 'ofx' }).includes('INTU.BID'));
+ok('cc wrapper', TS.toOFX(sample, { kind: 'qbo', acctType: 'CREDITCARD' }).includes('<CCSTMTRS>'));
+const qif = TS.toQIF(sample, {});
+eq('qif round trip', TS.parseQIF(qif).txns.map(t => [t.date, t.amount, t.ref]), sample.map(t => [t.date, t.amount, t.ref]));
+eq('qif quicken dates', TS.parseQIF("!Type:Bank\nD1/ 5'26\nT-4.75\nPCoffee\n^\nD1/25'26\nT10.00\nPX\n^\n").txns.map(t => t.date), ['2026-01-05', '2026-01-25']);
+
+// --- CSV exports
+ok('csv qb', TS.toCSV(sample, 'quickbooks').startsWith('Date,Description,Amount\r\n01/05/2026,'));
+ok('csv xero', TS.toCSV(sample, 'xero').includes('05/01/2026,-4.75,'));
+ok('csv ynab', TS.toCSV(sample, 'ynab').includes(',4.75,\r\n'));
+ok('csv quoting', TS.toCSV([{ date: '2026-01-01', description: 'A, "B"', memo: '', amount: 1, balance: null, ref: '' }]).includes('"A, ""B"""'));
+
+// --- XLSX round trip
+const xbytes = TS.toXLSX(sample, fflate);
+const xrows = TS.parseXLSX(xbytes, fflate);
+eq('xlsx header', xrows[0].slice(0, 3), ['Date', 'Description', 'Amount']);
+const xan = TS.analyzeTable(xrows), xt = TS.buildTransactions(xrows, xan).txns;
+eq('xlsx round trip', xt.map(t => [t.date, t.amount, t.balance]), sample.map(t => [t.date, t.amount, t.balance]));
+
+// --- PDF layouts
+const fx = path.join(here, 'fixtures');
+if (fs.existsSync(path.join(fx, 'expected.json'))) {
+  const pdfjs = await import(path.join(NM, 'pdfjs-dist', 'legacy', 'build', 'pdf.mjs'));
+  const expected = JSON.parse(fs.readFileSync(path.join(fx, 'expected.json'), 'utf8'));
+  for (const name of Object.keys(expected)) {
+    const data = new Uint8Array(fs.readFileSync(path.join(fx, name)));
+    const doc = await pdfjs.getDocument({ data, verbosity: 0 }).promise;
+    const pages = [];
+    for (let p = 1; p <= doc.numPages; p++) {
+      const page = await doc.getPage(p), tc = await page.getTextContent();
+      pages.push({ items: tc.items.map(it => ({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width, h: it.height })) });
+    }
+    const res = TS.extractFromPdfItems(pages);
+    const got = res.txns.map(t => [t.date, t.description.split(' -')[0].trim(), t.amount]);
+    const want = expected[name].map(e => [e[0], e[1], Math.round(e[2] * 100) / 100]);
+    const gotCmp = got.map((g, i) => [g[0], want[i] && g[1].startsWith(want[i][1]) ? want[i][1] : g[1], g[2]]);
+    eq('pdf ' + name, gotCmp, want);
+    if (process.env.TS_VERBOSE) console.log(name, 'recon', res.recon, 'warnings', res.warnings, 'sample', res.txns.slice(0, 3));
+  }
+} else console.log('(pdf fixtures missing - run tests/make_pdfs.py first)');
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

@@ -1,0 +1,397 @@
+{
+ "us_checking.pdf": [
+  [
+   "2025-12-28",
+   "ACH DEPOSIT ACME PAYROLL",
+   2150.0
+  ],
+  [
+   "2025-12-29",
+   "CARD PURCHASE GROCERY MART #442",
+   -84.17
+  ],
+  [
+   "2025-12-30",
+   "ONLINE TRANSFER TO SAVINGS",
+   -500.0
+  ],
+  [
+   "2026-01-02",
+   "CHECK 1042",
+   -1200.0
+  ],
+  [
+   "2026-01-03",
+   "CARD PURCHASE COFFEE HOUSE",
+   -4.75
+  ],
+  [
+   "2026-01-05",
+   "ATM WITHDRAWAL 5TH AVE",
+   -60.0
+  ],
+  [
+   "2026-01-08",
+   "INTEREST PAYMENT",
+   0.42
+  ],
+  [
+   "2026-01-09",
+   "ELECTRIC CO AUTOPAY",
+   -131.2
+  ],
+  [
+   "2026-01-12",
+   "ZELLE FROM J SMITH",
+   75.0
+  ],
+  [
+   "2026-01-15",
+   "CARD PURCHASE HARDWARE STORE",
+   -212.99
+  ],
+  [
+   "2026-01-16",
+   "CARD PURCHASE SHOP 0",
+   -10.0
+  ],
+  [
+   "2026-01-17",
+   "CARD PURCHASE SHOP 1",
+   -11.11
+  ],
+  [
+   "2026-01-18",
+   "CARD PURCHASE SHOP 2",
+   -12.22
+  ],
+  [
+   "2026-01-19",
+   "CARD PURCHASE SHOP 3",
+   -13.33
+  ],
+  [
+   "2026-01-20",
+   "CARD PURCHASE SHOP 4",
+   -14.44
+  ],
+  [
+   "2026-01-21",
+   "CARD PURCHASE SHOP 5",
+   -15.55
+  ],
+  [
+   "2026-01-22",
+   "CARD PURCHASE SHOP 6",
+   -16.66
+  ],
+  [
+   "2026-01-23",
+   "CARD PURCHASE SHOP 7",
+   -17.77
+  ],
+  [
+   "2026-01-24",
+   "CARD PURCHASE SHOP 8",
+   -18.88
+  ],
+  [
+   "2026-01-25",
+   "CARD PURCHASE SHOP 9",
+   -19.99
+  ],
+  [
+   "2026-01-16",
+   "CARD PURCHASE SHOP 10",
+   -21.1
+  ],
+  [
+   "2026-01-17",
+   "CARD PURCHASE SHOP 11",
+   -22.21
+  ],
+  [
+   "2026-01-18",
+   "CARD PURCHASE SHOP 12",
+   -23.32
+  ],
+  [
+   "2026-01-19",
+   "CARD PURCHASE SHOP 13",
+   -24.43
+  ],
+  [
+   "2026-01-20",
+   "CARD PURCHASE SHOP 14",
+   -25.54
+  ],
+  [
+   "2026-01-21",
+   "CARD PURCHASE SHOP 15",
+   -26.65
+  ],
+  [
+   "2026-01-22",
+   "CARD PURCHASE SHOP 16",
+   -27.76
+  ],
+  [
+   "2026-01-23",
+   "CARD PURCHASE SHOP 17",
+   -28.87
+  ],
+  [
+   "2026-01-24",
+   "CARD PURCHASE SHOP 18",
+   -29.98
+  ],
+  [
+   "2026-01-25",
+   "CARD PURCHASE SHOP 19",
+   -31.09
+  ],
+  [
+   "2026-01-16",
+   "CARD PURCHASE SHOP 20",
+   -32.2
+  ],
+  [
+   "2026-01-17",
+   "CARD PURCHASE SHOP 21",
+   -33.31
+  ],
+  [
+   "2026-01-18",
+   "CARD PURCHASE SHOP 22",
+   -34.42
+  ],
+  [
+   "2026-01-19",
+   "CARD PURCHASE SHOP 23",
+   -35.53
+  ],
+  [
+   "2026-01-20",
+   "CARD PURCHASE SHOP 24",
+   -36.64
+  ],
+  [
+   "2026-01-21",
+   "CARD PURCHASE SHOP 25",
+   -37.75
+  ],
+  [
+   "2026-01-22",
+   "CARD PURCHASE SHOP 26",
+   -38.86
+  ],
+  [
+   "2026-01-23",
+   "CARD PURCHASE SHOP 27",
+   -39.97
+  ],
+  [
+   "2026-01-24",
+   "CARD PURCHASE SHOP 28",
+   -41.08
+  ],
+  [
+   "2026-01-25",
+   "CARD PURCHASE SHOP 29",
+   -42.19
+  ],
+  [
+   "2026-01-16",
+   "CARD PURCHASE SHOP 30",
+   -43.3
+  ],
+  [
+   "2026-01-17",
+   "CARD PURCHASE SHOP 31",
+   -44.41
+  ],
+  [
+   "2026-01-18",
+   "CARD PURCHASE SHOP 32",
+   -45.52
+  ],
+  [
+   "2026-01-19",
+   "CARD PURCHASE SHOP 33",
+   -46.63
+  ],
+  [
+   "2026-01-20",
+   "CARD PURCHASE SHOP 34",
+   -47.74
+  ],
+  [
+   "2026-01-21",
+   "CARD PURCHASE SHOP 35",
+   -48.85
+  ],
+  [
+   "2026-01-22",
+   "CARD PURCHASE SHOP 36",
+   -49.96
+  ],
+  [
+   "2026-01-23",
+   "CARD PURCHASE SHOP 37",
+   -51.07
+  ],
+  [
+   "2026-01-24",
+   "CARD PURCHASE SHOP 38",
+   -52.18
+  ],
+  [
+   "2026-01-25",
+   "CARD PURCHASE SHOP 39",
+   -53.29
+  ]
+ ],
+ "uk_current.pdf": [
+  [
+   "2026-01-02",
+   "DD THAMES WATER",
+   -38.5
+  ],
+  [
+   "2026-01-03",
+   "CARD PAYMENT TO TESCO STORES 3344",
+   -62.18
+  ],
+  [
+   "2026-01-05",
+   "FASTER PAYMENT FROM A JONES REF RENT",
+   650.0
+  ],
+  [
+   "2026-01-06",
+   "DD COUNCIL TAX",
+   -142.0
+  ],
+  [
+   "2026-01-09",
+   "CARD PAYMENT TO TFL TRAVEL CH",
+   -7.7
+  ],
+  [
+   "2026-01-12",
+   "SALARY NORTHWIND LTD",
+   2480.33
+  ],
+  [
+   "2026-01-14",
+   "STANDING ORDER TO SAVINGS",
+   -300.0
+  ],
+  [
+   "2026-01-19",
+   "CASH WITHDRAWAL HIGH ST",
+   -50.0
+  ]
+ ],
+ "us_sections.pdf": [
+  [
+   "2026-11-03",
+   "Payroll Deposit Contoso Inc",
+   1840.22
+  ],
+  [
+   "2026-11-17",
+   "Payroll Deposit Contoso Inc",
+   1840.22
+  ],
+  [
+   "2026-11-21",
+   "Mobile Check Deposit",
+   250.0
+  ],
+  [
+   "2026-11-04",
+   "Rent Payment Oak Street Apts",
+   -1450.0
+  ],
+  [
+   "2026-11-09",
+   "Card Purchase 11/08 Fuel Station",
+   -44.1
+  ],
+  [
+   "2026-11-15",
+   "Insurance Premium Autopay",
+   -118.75
+  ],
+  [
+   "2026-11-28",
+   "Monthly Service Fee",
+   -12.0
+  ]
+ ],
+ "in_savings.pdf": [
+  [
+   "2026-04-13",
+   "UPI-RAVI KUMAR-RAVI@OKBANK",
+   -1250.0
+  ],
+  [
+   "2026-04-14",
+   "NEFT CR-ABCD0001234-TECHSOFT PVT LTD",
+   85000.0
+  ],
+  [
+   "2026-04-15",
+   "ACH D- LIC OF INDIA-1234567",
+   -4321.5
+  ],
+  [
+   "2026-04-18",
+   "ATW-4321XXXXXXXX9876-S1ABCD12-MUMBAI",
+   -10000.0
+  ],
+  [
+   "2026-04-22",
+   "IMPS-610412345678-ANITA SHARMA",
+   -23500.0
+  ],
+  [
+   "2026-04-30",
+   "INTEREST PAID TILL 30-APR-2026",
+   412.0
+  ]
+ ],
+ "credit_card.pdf": [
+  [
+   "2026-08-16",
+   "STREAMING SERVICE 800-555-0100 CA",
+   15.99
+  ],
+  [
+   "2026-08-18",
+   "PAYMENT THANK YOU",
+   -412.9
+  ],
+  [
+   "2026-08-22",
+   "AIRLINE TICKET 0012345678901",
+   389.4
+  ],
+  [
+   "2026-08-29",
+   "RESTAURANT 24 NEW YORK NY",
+   86.25
+  ],
+  [
+   "2026-09-02",
+   "REFUND ONLINE STORE",
+   -24.0
+  ],
+  [
+   "2026-09-10",
+   "PHARMACY #1182",
+   1032.18
+  ]
+ ]
+}
