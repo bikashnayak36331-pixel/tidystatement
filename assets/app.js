@@ -188,9 +188,55 @@
             pages.push({ items: tc.items.map(function (it) { return { str: it.str, x: it.transform[4], y: it.transform[5], w: it.width, h: it.height }; }) });
           });
         })(p);
-        return chain.then(function () { return pages; });
+        return chain.then(function () { return { pages: pages, doc: doc }; });
       });
     });
+  }
+
+  /* ---------- OCR for scanned statements (runs on this device) ---------- */
+  var ocrWorker = null, ocrLoading = null;
+  function loadOcr() {
+    if (ocrWorker) return Promise.resolve(ocrWorker);
+    if (!ocrLoading) ocrLoading = new Promise(function (res, rej) {
+      var sc = document.createElement('script'); sc.src = BASE + 'assets/vendor/ocr/tesseract.min.js'; sc.onload = res; sc.onerror = function () { rej(new Error('The text-recognition engine could not be loaded. Check your connection and try again.')); }; document.head.appendChild(sc);
+    }).then(function () {
+      return window.Tesseract.createWorker('eng', 1, { workerPath: BASE + 'assets/vendor/ocr/worker.min.js', corePath: BASE + 'assets/vendor/ocr/', langPath: BASE + 'assets/vendor/ocr/', gzip: true, workerBlobURL: false });
+    }).then(function (w) { ocrWorker = w; return w; });
+    return ocrLoading;
+  }
+  // Reads every scanned page twice at most: a second pass with a different page layout mode
+  // is run only when the first leaves rows unverified, and the better result is kept.
+  function ocrFile(f, count, getCanvas, setItems) {
+    f.progress = 'Loading text recognition…'; render();
+    var canvases = [];
+    function pass(psm, label) {
+      var out = [], chain = loadOcr().then(function (w) { return w.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: '1' }).then(function () { return w; }); });
+      for (var k = 0; k < count; k++) (function (k) {
+        chain = chain.then(function (w) {
+          f.progress = label + ' page ' + (k + 1) + ' of ' + count + '…'; render();
+          return (canvases[k] ? Promise.resolve(canvases[k]) : getCanvas(k).then(function (c) { canvases[k] = c; return c; })).then(function (c) {
+            return w.recognize(c).then(function (r) {
+              out[k] = TS.itemsFromOcrWords(r.data.words || [], c.height, c.width / 612, TS.skewFromWords(r.data.words || []));
+              return w;
+            });
+          });
+        });
+      })(k);
+      return chain.then(function () { return out; });
+    }
+    function score(pages) {
+      var r = TS.extractFromPdfItems(pages, { ocr: true }), v = r.verify || {};
+      return { n: r.txns.length, s: v.hasBalance ? (v.ok || 0) * 2 + (v.fixed || 0) - (v.review || 0) * 3 : r.txns.length, clean: v.hasBalance && !v.review && r.txns.length > 0 };
+    }
+    function assemble(items) { var pages = f.pages.map(function (p) { return p; }); var tmp = []; items.forEach(function (it, k) { setItems(k, it); }); return f.pages.slice(); }
+    return pass('11', 'Reading').then(function (a) {
+      var pagesA = assemble(a), sa = score(pagesA);
+      if (sa.clean) return;
+      return pass('6', 'Double-checking').then(function (b) {
+        var pagesB = assemble(b), sb = score(pagesB);
+        if (sb.s < sa.s || (sb.s === sa.s && sb.n < sa.n)) assemble(a);
+      });
+    }).then(function () { canvases = []; f.progress = ''; ping('ev', 'ocr_used'); });
   }
 
   function addFile(file) {
@@ -212,7 +258,30 @@
           });
         };
         return attempt(undefined);
-      }).then(function (pages) { f.pages = pages; });
+      }).then(function (r) {
+        f.pages = r.pages;
+        var scanned = [];
+        r.pages.forEach(function (pg, i) { if (pg.items.map(function (it) { return it.str; }).join('').replace(/\s/g, '').length < 12) scanned.push(i); });
+        if (!scanned.length) return;
+        f.ocr = scanned.length >= r.pages.length / 2;
+        return ocrFile(f, scanned.length, function (k) {
+          return r.doc.getPage(scanned[k] + 1).then(function (page) {
+            var base = page.getViewport({ scale: 1 }), scale = Math.min(4, 2550 / base.width), vp = page.getViewport({ scale: scale });
+            var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+            return page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { return c; });
+          });
+        }, function (k, items) { f.pages[scanned[k]] = { items: items }; });
+      });
+    } else if (/^(png|jpe?g|webp|bmp|gif)$/.test(ext) || /^image\//.test(file.type)) {
+      f.kind = 'pdf'; f.ocr = true; f.pages = [{ items: [] }];
+      job = createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bmp) {
+        return ocrFile(f, 1, function () {
+          var scale = Math.min(3, Math.max(1, 2550 / bmp.width)), c = document.createElement('canvas');
+          c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+          var ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bmp, 0, 0, c.width, c.height);
+          return Promise.resolve(c);
+        }, function (k, items) { f.pages[0] = { items: items }; });
+      });
     } else if (ext === 'xlsx' || ext === 'xlsm') {
       f.kind = 'table';
       job = readAs(file, 'buf').then(function (buf) { f.rows = TS.parseXLSX(new Uint8Array(buf), window.fflate); });
@@ -236,8 +305,8 @@
     var res, order = f.dateOrder;
     f.unsure = false;
     if (f.kind === 'pdf') {
-      res = TS.extractFromPdfItems(f.pages, { dateOrder: order });
-      if (order === 'auto' && res.dateOrderSure === false && defOrder !== res.dateOrder) res = TS.extractFromPdfItems(f.pages, { dateOrder: defOrder });
+      res = TS.extractFromPdfItems(f.pages, { dateOrder: order, ocr: !!f.ocr });
+      if (order === 'auto' && res.dateOrderSure === false && defOrder !== res.dateOrder) res = TS.extractFromPdfItems(f.pages, { dateOrder: defOrder, ocr: !!f.ocr });
       f.unsure = order === 'auto' && res.dateOrderSure === false;
       if (f.flip) res.txns.forEach(function (t) { t.amount = -t.amount; });
     } else if (f.kind === 'table') {
@@ -255,7 +324,7 @@
       f.unsure = order === 'auto' && res.dateOrderSure === false;
       if (f.flip) res.txns.forEach(function (t) { t.amount = -t.amount; });
     }
-    f.txns = res.txns; f.warnings = res.warnings || []; f.recon = res.recon || null; f.usedOrder = res.dateOrder;
+    f.txns = res.txns; f.warnings = res.warnings || []; f.recon = res.recon || null; f.verify = res.verify || null; f.usedOrder = res.dateOrder;
     f.txns.forEach(function (t, i) { t._f = f.id; t._i = i; });
     if (!f.txns.length && !f.warnings.length) f.warnings.push('No transactions were found in this file.');
   }
@@ -272,12 +341,13 @@
   function dropHtml(compact) {
     return '<div class="drop" id="ts-drop" tabindex="0" role="button" aria-label="Choose statement files">' +
       (compact ? '<p style="margin:0"><strong>Add another statement</strong> — drop it here or <span class="linkbtn">choose a file</span></p>'
-        : '<h2>Drop your bank statement here</h2><p>PDF, CSV, Excel, OFX, QFX, QBO or QIF. Several files at once is fine.</p><div class="row"><button class="btn big" type="button" data-pick>Choose files</button><button class="btn big ghost" type="button" data-sample="pdf">Try a sample statement</button></div><p class="fine muted"><span class="lock">🔒 Files are read on this device. Nothing is uploaded.</span></p>') +
-      '<input type="file" id="ts-input" multiple hidden accept=".pdf,.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ofx,.qfx,.qbo,.qif"></div>';
+        : '<h2>Drop your bank statement here</h2><p>PDF (downloaded or scanned), a photo, CSV, Excel, OFX, QFX, QBO or QIF. Several files at once is fine.</p><div class="row"><button class="btn big" type="button" data-pick>Choose files</button><button class="btn big ghost" type="button" data-sample="pdf">Try a sample statement</button></div><p class="fine muted"><span class="lock">🔒 Files are read on this device. Nothing is uploaded.</span></p>') +
+      '<input type="file" id="ts-input" multiple hidden accept=".pdf,.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ofx,.qfx,.qbo,.qif,.png,.jpg,.jpeg,.webp,image/*"></div>';
   }
   function fileHtml(f) {
-    var meta = f.status === 'reading' ? '<span class="meta">Reading…</span>' : f.status === 'error' ? '<span class="err">' + esc(f.error) + '</span>'
-      : '<span class="meta">' + f.txns.length + ' transaction' + (f.txns.length === 1 ? '' : 's') + '</span>' + (f.recon && f.recon.total >= 2 ? (f.recon.matched === f.recon.total ? ' <span class="badge" title="Each amount agrees with the running balance printed on the statement">✓ balances check out</span>' : ' <span class="badge warn" title="Rows that agree with the running balance">' + f.recon.matched + '/' + f.recon.total + ' rows match balance</span>') : '');
+    var vf = f.verify, checked = vf && vf.hasBalance ? (vf.ok || 0) + (vf.fixed || 0) : 0, need = f.txns.filter(function (t) { return t.check === 'review'; }).length;
+    var meta = f.status === 'reading' ? '<span class="meta">' + esc(f.progress || 'Reading…') + '</span>' : f.status === 'error' ? '<span class="err">' + esc(f.error) + '</span>'
+      : '<span class="meta">' + f.txns.length + ' transaction' + (f.txns.length === 1 ? '' : 's') + '</span>' + (f.ocr ? ' <span class="badge neutral" title="Read from a scan on this device">scan</span>' : '') + (vf && vf.hasBalance ? (!need ? ' <span class="badge" title="Each amount agrees with the running balance printed on the statement">✓ balances check out</span>' : ' <span class="badge warn" title="Rows marked “check” could not be confirmed against the running balance">' + checked + ' verified · ' + need + ' to check</span>') : (need ? ' <span class="badge warn">' + need + ' to check</span>' : (f.recon && f.recon.total >= 2 && f.recon.matched === f.recon.total ? ' <span class="badge" title="Each amount agrees with the running balance">✓ balances check out</span>' : '')));
     return '<li><span class="name">' + esc(f.name) + '</span>' + meta + '<span class="sp"><button class="btn small ghost" type="button" data-remove="' + f.id + '">Remove</button></span></li>';
   }
   function adjustHtml(f) {
@@ -326,10 +396,10 @@
     if (tx.length) {
       var hasBal = tx.some(function (t) { return t.balance != null; }), limit = state.showAll ? tx.length : Math.min(tx.length, 150);
       h += '<div class="viewopts"><label class="c"><input type="checkbox" data-view="tidy"' + (state.view.tidy ? ' checked' : '') + '> Tidy descriptions</label><label class="c"><input type="checkbox" data-view="sort"' + (state.view.sort ? ' checked' : '') + '> Sort by date</label>' + (state.files.length > 1 ? '<label class="c"><input type="checkbox" data-view="dedupe"' + (state.view.dedupe ? ' checked' : '') + '> Remove duplicates across files' + (state.removed ? ' <span class="badge">' + state.removed + ' removed</span>' : '') + '</label>' : '') + '</div>';
-      h += '<div class="tablewrap"><table class="tx"><thead><tr><th>Date</th><th>Description</th><th class="bal">Category</th><th class="num">Amount</th>' + (hasBal ? '<th class="num bal">Balance</th>' : '') + '<th></th></tr></thead><tbody>';
+      h += '<div class="tablewrap"><table class="tx"><thead><tr><th class="st"></th><th>Date</th><th>Description</th><th class="bal">Category</th><th class="num">Amount</th>' + (hasBal ? '<th class="num bal">Balance</th>' : '') + '<th></th></tr></thead><tbody>';
       for (var i = 0; i < limit; i++) {
         var t = tx[i];
-        h += '<tr><td class="date">' + t.date + '</td><td>' + esc(shown(t)) + (t.memo ? ' <span class="muted">· ' + esc(t.memo) + '</span>' : '') + '</td><td class="bal muted">' + esc(TS.categorize(t.description, t.amount)) + '</td><td class="num ' + (t.amount < 0 ? 'neg' : 'pos') + '">' + money(t.amount) + '</td>' + (hasBal ? '<td class="num bal">' + (t.balance == null ? '' : money(t.balance)) + '</td>' : '') + '<td class="act"><button class="mini" type="button" title="Flip the sign of this row" aria-label="Flip sign" data-rowflip="' + t._f + ':' + t._i + '">±</button> <button class="mini" type="button" title="Remove this row" aria-label="Remove row" data-rowdel="' + t._f + ':' + t._i + '">×</button></td></tr>';
+        h += '<tr' + (t.check === 'review' ? ' class="rev"' : '') + '><td class="st">' + (t.check === 'ok' ? '<span class="ok" title="Agrees with the running balance">✓</span>' : t.check === 'fixed' ? '<span class="ok" title="A misread digit was corrected using the running balance">✓</span>' : t.check === 'review' ? '<span class="chk" title="Could not be confirmed. Compare this row with your statement.">check</span>' : t.check === 'edited' ? '<span class="muted" title="Edited by you">edited</span>' : '') + '</td><td class="date">' + t.date + '</td><td>' + esc(shown(t)) + (t.memo ? ' <span class="muted">· ' + esc(t.memo) + '</span>' : '') + '</td><td class="bal muted">' + esc(TS.categorize(t.description, t.amount)) + '</td><td class="num ' + (t.amount < 0 ? 'neg' : 'pos') + '">' + money(t.amount) + '</td>' + (hasBal ? '<td class="num bal">' + (t.balance == null ? '' : money(t.balance)) + '</td>' : '') + '<td class="act"><button class="mini" type="button" title="Edit this amount" aria-label="Edit amount" data-rowedit="' + t._f + ':' + t._i + '">✎</button> <button class="mini" type="button" title="Flip the sign of this row" aria-label="Flip sign" data-rowflip=""' + t._f + ':' + t._i + '">±</button> <button class="mini" type="button" title="Remove this row" aria-label="Remove row" data-rowdel="' + t._f + ':' + t._i + '">×</button></td></tr>';
       }
       h += '</tbody></table>' + (limit < tx.length ? '<div class="more"><button class="linkbtn" type="button" data-showall>Show all ' + tx.length + ' rows</button></div>' : '') + '</div>';
       var locked = !pro && tx.length > FREE_ROWS;
@@ -378,7 +448,13 @@
     if ((el = t.closest('[data-format]'))) { state.format = el.getAttribute('data-format'); render(); return; }
     if (t.closest('[data-download]')) { download(); return; }
     if (t.closest('[data-showall]')) { state.showAll = true; render(); return; }
-    if ((el = t.closest('[data-rowflip]'))) { var p = el.getAttribute('data-rowflip').split(':'), f = fileById(p[0]); f.txns[+p[1]].amount = -f.txns[+p[1]].amount; render(); return; }
+    if ((el = t.closest('[data-rowedit]'))) {
+      var pe = el.getAttribute('data-rowedit').split(':'), fe = fileById(pe[0]), row = fe.txns[+pe[1]];
+      var entered = window.prompt('Amount for ' + row.date + ' ' + row.description + ' (use a minus sign for money out):', row.amount.toFixed(2));
+      if (entered != null) { var val = TS.parseAmount(entered); if (val != null) { row.amount = Math.round(val * 100) / 100; row.check = 'edited'; render(); } }
+      return;
+    }
+    if ((el = t.closest('[data-rowflip]'))) { var p = el.getAttribute('data-rowflip').split(':'), f = fileById(p[0]); f.txns[+p[1]].amount = -f.txns[+p[1]].amount; f.txns[+p[1]].check = 'edited'; render(); return; }
     if ((el = t.closest('[data-rowdel]'))) { p = el.getAttribute('data-rowdel').split(':'); f = fileById(p[0]); f.txns.splice(+p[1], 1); f.txns.forEach(function (x, i) { x._i = i; }); render(); return; }
     if (t.closest('#ts-drop') && !t.closest('[data-unlock]')) { var inp = $('#ts-input', root); if (inp) inp.click(); }
   });

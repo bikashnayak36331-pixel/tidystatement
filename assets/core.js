@@ -462,17 +462,17 @@
       });
       lines.forEach(function (ln) {
         ln.items.sort(function (a, b) { return a.x - b.x; });
-        var text = '', xs = [], prevEnd = null;
+        var text = '', xs = [], cf = [], prevEnd = null;
         ln.items.forEach(function (it) {
           var s = it.str, w = it.w || s.length * 4.5, cw = w / Math.max(1, s.length);
           if (prevEnd != null) {
             var gap = it.x - prevEnd;
-            if (gap > Math.max(1.2, cw * 0.3) && !/\s$/.test(text) && !/^\s/.test(s)) { text += gap > cw * 2.5 ? '  ' : ' '; xs.push(prevEnd); if (gap > cw * 2.5) xs.push(prevEnd); }
+            if (gap > Math.max(1.2, cw * 0.3) && !/\s$/.test(text) && !/^\s/.test(s)) { text += gap > cw * 2.5 ? '  ' : ' '; xs.push(prevEnd); cf.push(100); if (gap > cw * 2.5) { xs.push(prevEnd); cf.push(100); } }
           }
-          for (var i = 0; i < s.length; i++) { text += s[i]; xs.push(it.x + cw * (i + 1)); }
+          for (var i = 0; i < s.length; i++) { text += s[i]; xs.push(it.x + cw * (i + 1)); cf.push(it.conf == null ? 100 : it.conf); }
           prevEnd = it.x + w;
         });
-        ln.text = text; ln.xs = xs; ln.x0 = ln.items[0].x;
+        ln.text = text; ln.xs = xs; ln.cf = cf; ln.x0 = ln.items[0].x;
         out.push(ln);
       });
     });
@@ -510,7 +510,7 @@
           if (CREDIT_SECTION.test(text) && !DEBIT_SECTION.test(text)) section = 1;
           else if (DEBIT_SECTION.test(text) && !CREDIT_SECTION.test(text)) section = -1;
         }
-        if (SKIP_RE.test(text) && opening == null && /opening|previous|beginning|brought|starting|forward/i.test(text)) {
+        if (SKIP_RE.test(text) && opening == null && /opening|previous|beginning|brought|starting|balance forward|b\/f/i.test(text) && !/carried|closing|ending|c\/f/i.test(text)) {
           var om = lastAmounts(text); if (om.length) { var oa = parseAmountEx(om[om.length - 1].str); if (oa) opening = (oa.neg || oa.dr) ? -oa.v : oa.v; }
         }
         ln.kind = 'other';
@@ -523,9 +523,14 @@
       var amts = lastAmounts(rest);
       if (!amts.length) { ln.kind = 'dateonly'; ln.dstr = dstr; ln.rest = rest; return; }
       var desc = rest.slice(0, amts[0].start).trim();
-      amts.forEach(function (a) { a.xEnd = ln.xs[Math.min(ln.xs.length - 1, restOff + a.end - 1)]; });
+      var minConf = 100, ci;
+      for (ci = offset; ci < offset + dstr.length; ci++) if (ln.cf[ci] < minConf) minConf = ln.cf[ci];
+      amts.forEach(function (a) {
+        a.xEnd = ln.xs[Math.min(ln.xs.length - 1, restOff + a.end - 1)];
+        for (ci = restOff + a.start; ci < restOff + a.end; ci++) if (ln.cf[ci] < minConf) minConf = ln.cf[ci];
+      });
       ln.kind = 'txn';
-      cands.push({ line: ln, li: li, dstr: dstr, desc: desc, amts: amts, section: section });
+      cands.push({ line: ln, li: li, dstr: dstr, desc: desc, amts: amts, section: section, conf: minConf });
     });
     if (!cands.length) return { txns: [], warnings: ['No transaction rows were found in this PDF. If it is a scan, it has no text to read.'] };
 
@@ -636,7 +641,7 @@
         if (nl.x0 < c.line.x0 + 8 && c.desc) break;
         desc += ' ' + nt; extra++; prevY = nl.y;
       }
-      txns.push({ date: iso(d), description: clean(desc), memo: '', amount: round2(amount), balance: balance == null ? null : round2(balance), ref: '', _signed: signed, _cr: isCr, _noYear: !!d.noYear, _m: d.m });
+      txns.push({ date: iso(d), description: clean(desc), memo: '', amount: round2(amount), balance: balance == null ? null : round2(balance), ref: '', _signed: signed, _cr: isCr, _noYear: !!d.noYear, _m: d.m, _conf: c.conf });
     });
 
     // year rollover for dates printed without a year
@@ -656,10 +661,12 @@
     }
     // use the running balance to fix signs and to verify the extraction
     var recon = reconcile(txns, opening);
-    txns.forEach(function (t) { delete t._signed; delete t._cr; delete t._noYear; delete t._m; });
+    var verify = verifyRows(txns, opening, { repair: !!opts.ocr, lowConf: opts.ocr ? 85 : null, newestFirst: recon && recon.newestFirst });
+    txns.forEach(function (t) { delete t._signed; delete t._cr; delete t._noYear; delete t._m; delete t._conf; });
     if (recon && recon.total >= 3 && recon.matched < recon.total * 0.6) warnings.push('Some rows do not agree with the running balance. Check the amounts before you export.');
     if (!recon && txns.every(function (t) { return t.amount >= 0; }) && txns.length > 2) warnings.push('This statement does not mark money in and money out clearly. Check the signs and use "Flip signs" if needed.');
-    return { txns: txns, warnings: warnings, recon: recon, dateOrder: order, dateOrderSure: det.sure, opening: opening };
+    if (opts.ocr && !verify.hasBalance && txns.length) warnings.push('This scan has no running balance to check against. Rows read with low confidence are marked. Compare the totals with your statement.');
+    return { txns: txns, warnings: warnings, recon: recon, verify: verify, dateOrder: order, dateOrderSure: det.sure, opening: opening };
   }
 
   function lastAmounts(text) {
@@ -704,6 +711,117 @@
     return { matched: best.matched, total: best.total, newestFirst: best === b && b.matched > f.matched };
   }
 
+
+
+  /* ---------- verification against the running balance ---------- */
+  // Marks each row: 'ok' (amount agrees with the balance change), 'fixed' (a misread amount or balance
+  // was rebuilt from its neighbours), 'review' (could not be confirmed). Rows without balances get null.
+  // True when two amounts are the same length and differ in at most two characters:
+  // a misread digit or sign, not a different number (which would mean a missing row).
+  function looksMisread(read, truth) {
+    var a = Math.abs(read).toFixed(2), b = Math.abs(truth).toFixed(2), diff = 0;
+    if (a.length !== b.length) return a.replace(/\D/g, '') === b.replace(/\D/g, '');
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
+    return diff <= 2;
+  }
+  function verifyRows(txns, opening, opts) {
+    opts = opts || {};
+    var seq = opts.newestFirst ? txns.slice().reverse() : txns, n = seq.length, EPS = 0.011;
+    var hasBalance = seq.filter(function (t) { return t.balance != null; }).length >= Math.max(2, n * 0.5);
+    var out = { hasBalance: hasBalance, ok: 0, fixed: 0, review: 0, unchecked: 0 };
+    if (!hasBalance) {
+      seq.forEach(function (t) { t.check = opts.lowConf != null && t._conf != null && t._conf < opts.lowConf ? 'review' : null; if (t.check) out.review++; else out.unchecked++; });
+      return out;
+    }
+    function prevBal(i) { return i === 0 ? (opts.newestFirst ? null : opening) : seq[i - 1].balance; }
+    function agrees(i) { var p = prevBal(i); return p != null && seq[i].balance != null && Math.abs(round2(seq[i].balance - p) - seq[i].amount) < EPS; }
+    var i, good = [];
+    for (i = 0; i < n; i++) good[i] = agrees(i);
+    if (opts.repair) for (i = 0; i < n; i++) {
+      if (good[i]) continue;
+      var t = seq[i], p = prevBal(i), nx = seq[i + 1];
+      if (p == null) continue;
+      var prevTrusted = i === 0 || good[i - 1];
+      // the amount was misread: this balance is confirmed by the next row
+      if (t.balance != null && prevTrusted && nx && nx.balance != null && Math.abs(round2(nx.balance - t.balance) - nx.amount) < EPS) {
+        var truth = round2(t.balance - p);
+        if (looksMisread(t.amount, truth)) { t.amount = truth; t.check = 'fixed'; good[i] = true; continue; }
+      }
+      // the balance was misread: the next balance confirms both amounts
+      if (prevTrusted && nx && nx.balance != null && Math.abs(round2(nx.balance - p) - round2(t.amount + nx.amount)) < EPS) {
+        t.balance = round2(p + t.amount); t.check = 'ok'; good[i] = true; good[i + 1] = true; continue;
+      }
+      // last row: a misread balance cannot be told from a misread amount, so leave it for review
+    }
+    for (i = 0; i < n; i++) {
+      var r = seq[i];
+      if (r.check === 'fixed') out.fixed++;
+      else if (good[i]) { r.check = 'ok'; out.ok++; }
+      else if (i === 0 && prevBal(0) == null && opts.lowConf == null) { r.check = null; out.unchecked++; }
+      else { r.check = 'review'; out.review++; }
+    }
+    return out;
+  }
+
+  /* ---------- OCR words -> positioned items ---------- */
+  function fixOcrToken(s) {
+    var t = s;
+    // amounts: letters that OCR confuses with digits
+    if (/\d/.test(t) && /^[($£€₹+\-]?[\dOoQDIl|!SsBZz.,'’]+[)\-]?$/.test(t)) {
+      var u = t.replace(/[OoQD]/g, '0').replace(/[Il|!]/g, '1').replace(/[Ss]/g, '5').replace(/B/g, '8').replace(/[Zz]/g, '2').replace(/’/g, ',');
+      if (/[.,]\d{2}[)\-]?$/.test(u) || /^\d{1,2}[\/\-.]\d{1,2}/.test(u)) t = u;
+    }
+    var tm = /^([$£€₹]?\d{1,3}(?:,\d{3})*):(\d{2})([)\-]?)$/.exec(t);
+    if (tm && (+tm[2] > 59 || +tm[1].replace(/\D/g, '') > 23)) t = tm[1] + '.' + tm[2] + tm[3];
+    // dates such as O1/O5/2026
+    if (/^[\dOoIl|]{1,2}[\/\-][\dOoIl|]{1,2}([\/\-][\dOoIl|]{2,4})?$/.test(t)) t = t.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1');
+    return t.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/—|–/g, '-');
+  }
+  // words: [{text, confidence, bbox:{x0,y0,x1,y1}}] in image pixels (y down). scale = pixels per unit.
+  function itemsFromOcrWords(words, pageHeightPx, scale, skewRad) {
+    var cos = Math.cos(skewRad || 0), sin = Math.sin(skewRad || 0), items = [];
+    words.forEach(function (w) {
+      var text = fixOcrToken(String(w.text || '').trim());
+      if (!text || (w.confidence != null && w.confidence < 20 && !/\d/.test(text))) return;
+      var b = w.bbox, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+      var rx = cx * cos + cy * sin, ry = -cx * sin + cy * cos, width = (b.x1 - b.x0);
+      items.push({ str: text, x: (rx - width / 2) / scale, y: (pageHeightPx - ry) / scale, w: width / scale, h: (b.y1 - b.y0) / scale, conf: w.confidence == null ? 100 : w.confidence });
+    });
+    return items;
+  }
+  // Finds the tilt of a scan from the word positions: the right angle is the one at which
+  // words pile up most sharply into rows.
+  function skewFromWords(words) {
+    var pts = [], hs = [];
+    (words || []).forEach(function (w) { var b = w.bbox; if (!b || !/\w/.test(w.text || '')) return; pts.push([(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]); hs.push(b.y1 - b.y0); });
+    if (pts.length < 12) return 0;
+    hs.sort(function (a, b) { return a - b; });
+    var bin = Math.max(2, hs[Math.floor(hs.length / 2)] * 0.35);
+    function score(a) {
+      var sin = Math.sin(a), cos = Math.cos(a), counts = {}, sc = 0, k;
+      for (var i = 0; i < pts.length; i++) { k = Math.round((-pts[i][0] * sin + pts[i][1] * cos) / bin); counts[k] = (counts[k] || 0) + 1; }
+      for (k in counts) sc += counts[k] * counts[k];
+      return sc;
+    }
+    var best = 0, bestScore = score(0) * 1.02, a, sc, step = Math.PI / 180 * 0.1;
+    for (a = -40; a <= 40; a++) { sc = score(a * step); if (sc > bestScore) { bestScore = sc; best = a * step; } }
+    var fine = best;
+    for (a = -5; a <= 5; a++) { sc = score(best + a * step / 5); if (sc > bestScore) { bestScore = sc; fine = best + a * step / 5; } }
+    return fine;
+  }
+  // Median slope of the text lines, to undo a tilted scan before rows are grouped.
+  function skewFromLines(lines, pageWidthPx) {
+    var angles = [];
+    (lines || []).forEach(function (l) {
+      var b = l.baseline; if (!b) return;
+      var dx = b.x1 - b.x0, dy = b.y1 - b.y0;
+      if (dx > pageWidthPx * 0.25) angles.push(Math.atan2(dy, dx));
+    });
+    if (angles.length < 3) return 0;
+    angles.sort(function (a, b) { return a - b; });
+    var m = angles[Math.floor(angles.length / 2)];
+    return Math.abs(m) > 0.12 ? 0 : m;
+  }
 
   /* ---------- tidy-up helpers ---------- */
   var CATS = [
@@ -925,6 +1043,7 @@
     parseOFX: parseOFX, parseQIF: parseQIF, parseXLSX: parseXLSX,
     linesFromItems: linesFromItems, extractFromPdfItems: extractFromPdfItems, reconcile: reconcile,
     toCSV: toCSV, toOFX: toOFX, toQIF: toQIF, toXLSX: toXLSX, summarize: summarize, fmtDate: fmtDate,
+    verifyRows: verifyRows, fixOcrToken: fixOcrToken, itemsFromOcrWords: itemsFromOcrWords, skewFromLines: skewFromLines, skewFromWords: skewFromWords,
     categorize: categorize, tidyDescription: tidyDescription, sortByDate: sortByDate, removeDuplicates: removeDuplicates, summaryTables: summaryTables
   };
 });

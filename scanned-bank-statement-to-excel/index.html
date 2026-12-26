@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scanned Bank Statement to Excel – OCR That Runs on Your Device | TidyStatement</title>
+<meta name="description" content="Convert a scanned bank statement or a photo to Excel, CSV or QBO. Text recognition runs in your browser, nothing is uploaded, and every row is checked against the running balance.">
+<link rel="canonical" href="https://tidystatement.app/scanned-bank-statement-to-excel/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TidyStatement">
+<meta property="og:title" content="Scanned Bank Statement to Excel – OCR That Runs on Your Device | TidyStatement">
+<meta property="og:description" content="Convert a scanned bank statement or a photo to Excel, CSV or QBO. Text recognition runs in your browser, nothing is uploaded, and every row is checked against the running balance.">
+<meta property="og:url" content="https://tidystatement.app/scanned-bank-statement-to-excel/">
+<meta property="og:image" content="https://tidystatement.app/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c7a63">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/bricolage-grotesque-500-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/style.css?v=1798312875">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tidystatement.app/"},{"@type":"ListItem","position":2,"name":"Scanned statements","item":"https://tidystatement.app/scanned-bank-statement-to-excel/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How accurate is it on scanned statements?","acceptedAnswer":{"@type":"Answer","text":"On clear, straight scans it reads the large majority of rows exactly. It does not ask you to trust that: where the statement prints a running balance, every amount is checked against the change in balance. Rows that agree get a ✓. A single misread digit is corrected from the balances on either side. Anything that still cannot be confirmed is marked “check”, so you compare only those rows with the paper."}},{"@type":"Question","name":"Is my scan uploaded for text recognition?","acceptedAnswer":{"@type":"Answer","text":"No. The recognition engine is downloaded to your browser once (about 7 MB) and runs on your device. The scan itself never leaves it."}},{"@type":"Question","name":"What kinds of scans work?","acceptedAnswer":{"@type":"Answer","text":"Flatbed or scanner-app scans and sharp, well-lit photos of English-language statements, as PDF, PNG or JPG. Tilted pages are straightened automatically. Blurry or shadowed photos, handwriting and other alphabets give poor results."}},{"@type":"Question","name":"What if the statement has no running balance?","acceptedAnswer":{"@type":"Answer","text":"Then amounts cannot be proven arithmetically. Rows the engine was unsure about are still marked, and you should compare the totals with the summary printed on the statement."}},{"@type":"Question","name":"Can I fix a row myself?","acceptedAnswer":{"@type":"Answer","text":"Yes. Use the ✎ button to correct an amount, ± to flip its sign and × to remove a row before you download."}}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0c7a63"/><path d="M9 10h14M9 16h14M9 22h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M20.5 22.2l2 2 3.6-4.2" stroke="#9be3cf" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TidyStatement</span></a>
+<nav class="nav" aria-label="Main">
+<a class="hide-xs" href="/convert/">Converters</a>
+<a class="hide-sm" href="/for/">Software</a>
+<a class="hide-sm" href="/banks/">Banks</a>
+<a class="hide-sm" href="/guides/">Guides</a>
+<a href="/pricing/">Pricing</a>
+<a class="btn small" href="/pricing/" data-unlock>Unlock Pro</a>
+</nav></div></header>
+<main id="main">
+<div class="wrap"><section class="hero"><nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Scanned statements</nav><h1>Convert a scanned bank statement to Excel</h1><p class="lead">Drop a scanned PDF or a photo of a statement. Text recognition runs on your own device, each row is checked against the statement’s running balance, and anything that could not be confirmed is marked for you. Nothing is uploaded.</p><ul class="ticks"><li>Nothing is uploaded</li><li>Scans and photos too</li><li>Every row checked against the balance</li><li>No account</li></ul></section><div class="tool"><div id="ts-app" data-to="xlsx"><noscript><p>TidyStatement converts files inside your browser, so it needs JavaScript switched on.</p></noscript></div></div>
+<section class="section prose"><h2>How scanned statements are read</h2><ol class="steps"><li><strong>Recognise.</strong> The page is straightened and read by an OCR engine running in your browser. Common misreads such as O for 0 or l for 1 inside amounts and dates are corrected.</li><li><strong>Rebuild the table.</strong> Words are grouped into rows and columns by their position on the page: date, description, money out, money in and balance.</li><li><strong>Prove it.</strong> For each row, the amount must equal the change in the running balance. Rows that pass get a ✓. If one digit was misread, the balances on either side show what it should be and it is corrected. Rows that cannot be proven are marked “check”.</li><li><strong>Download.</strong> Excel, CSV, QBO for QuickBooks, QFX, OFX, QIF, or the Xero and QuickBooks Online layouts.</li></ol>
+<h2>Getting the best result</h2><ul><li>If you can sign in to online banking, download the statement as a PDF instead. A downloaded PDF contains the exact text and needs no recognition at all.</li><li>Scan at 200 dpi or more, or use your phone’s document-scan mode rather than the normal camera.</li><li>Keep the whole page in frame, flat and evenly lit.</li><li>One statement page per image.</li></ul>
+<div class="callout"><p><strong>Why the balance check matters.</strong> No text recognition is perfect, and with money a row that is nearly right is wrong. Checking every amount against the statement’s own arithmetic means you do not have to proof-read every line: you look only at the rows marked “check”.</p></div>
+<h2>Questions</h2><div class="faq"><details><summary>How accurate is it on scanned statements?</summary><p>On clear, straight scans it reads the large majority of rows exactly. It does not ask you to trust that: where the statement prints a running balance, every amount is checked against the change in balance. Rows that agree get a ✓. A single misread digit is corrected from the balances on either side. Anything that still cannot be confirmed is marked “check”, so you compare only those rows with the paper.</p></details><details><summary>Is my scan uploaded for text recognition?</summary><p>No. The recognition engine is downloaded to your browser once (about 7 MB) and runs on your device. The scan itself never leaves it.</p></details><details><summary>What kinds of scans work?</summary><p>Flatbed or scanner-app scans and sharp, well-lit photos of English-language statements, as PDF, PNG or JPG. Tilted pages are straightened automatically. Blurry or shadowed photos, handwriting and other alphabets give poor results.</p></details><details><summary>What if the statement has no running balance?</summary><p>Then amounts cannot be proven arithmetically. Rows the engine was unsure about are still marked, and you should compare the totals with the summary printed on the statement.</p></details><details><summary>Can I fix a row myself?</summary><p>Yes. Use the ✎ button to correct an amount, ± to flip its sign and × to remove a row before you download.</p></details></div>
+<p>Related: <a href="/convert/pdf-to-excel/">PDF to Excel</a> · <a href="/convert/pdf-to-qbo/">PDF to QBO</a> · <a href="/guides/convert-pdf-bank-statement-to-excel-without-uploading/">converting without uploading</a></p></section></div>
+</main>
+<footer class="foot"><div class="wrap">
+<div class="cols">
+<div><h4>Convert</h4><ul>
+<li><a href="/convert/pdf-to-excel/">PDF to Excel</a></li><li><a href="/convert/pdf-to-csv/">PDF to CSV</a></li><li><a href="/convert/pdf-to-qbo/">PDF to QBO</a></li><li><a href="/convert/csv-to-qbo/">CSV to QBO</a></li><li><a href="/convert/csv-to-ofx/">CSV to OFX</a></li><li><a href="/convert/">All converters</a></li></ul></div>
+<div><h4>For your software</h4><ul>
+<li><a href="/convert/pdf-to-quickbooks-online/">QuickBooks Online</a></li><li><a href="/convert/pdf-to-qbo/">QuickBooks Desktop</a></li><li><a href="/convert/pdf-to-xero/">Xero</a></li><li><a href="/convert/pdf-to-qfx/">Quicken</a></li><li><a href="/convert/pdf-to-ynab/">YNAB</a></li><li><a href="/for/">All software</a></li></ul></div>
+<div><h4>Learn</h4><ul>
+<li><a href="/guides/">Guides</a></li><li><a href="/banks/">Supported banks</a></li><li><a href="/tools/qbo-viewer/">QBO file viewer</a></li><li><a href="/tools/ofx-viewer/">OFX file viewer</a></li><li><a href="/guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a></li></ul></div>
+<div><h4>TidyStatement</h4><ul>
+<li><a href="/pricing/">Pricing</a></li><li><a href="/scanned-bank-statement-to-excel/">Scanned statements (OCR)</a></li><li><a href="/credit-card-statement-converter/">Credit card statements</a></li><li><a href="/use/accountants-and-bookkeepers/">For accountants</a></li><li><a href="/alternatives/online-bank-statement-converters/">Why no upload</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li></ul></div>
+</div>
+<p class="legal">© 2026 TidyStatement. Statements are converted in your browser and never uploaded. TidyStatement is an independent tool and is not affiliated with, endorsed by or sponsored by any bank or software company named on this site. All trademarks belong to their owners.</p>
+</div></footer>
+<script src="/assets/vendor/fflate.min.js?v=1798312875"></script>
+<script src="/assets/core.js?v=1798312875"></script>
+<script src="/assets/app.js?v=1798312875"></script>
+</body>
+</html>

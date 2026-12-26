@@ -3,10 +3,10 @@
 > TidyStatement is a bank statement converter that runs entirely in the web browser. It converts PDF, CSV and Excel bank or credit card statements into Excel (.xlsx), CSV, QuickBooks Web Connect (.qbo), Quicken (.qfx), OFX, QIF and the CSV layouts used by Xero, QuickBooks Online and YNAB. The statement file is processed on the user's device and is never uploaded.
 
 - Price: free for statements of up to 20 transactions per conversion; $19 one-time for unlimited use. No subscription and no account.
-- Inputs: PDF (text-based, not scanned), CSV, Excel .xlsx, OFX, QFX, QBO, QIF.
+- Inputs: PDF (downloaded or scanned), photos (PNG, JPG), CSV, Excel .xlsx, OFX, QFX, QBO, QIF.
 - Outputs: Excel, CSV, QBO, QFX, OFX, QIF, Xero CSV, QuickBooks Online CSV, YNAB CSV.
 - Accuracy check: when a statement prints a running balance, every extracted row is verified against it.
-- Limits: scanned or photographed statements (OCR) are not supported.
+- Scanned statements and photos: read with OCR that runs in the browser (English); rows that cannot be confirmed against the running balance are flagged for review.
 
 ## Main pages
 - [Converter](https://tidystatement.app/): the tool

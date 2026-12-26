@@ -15,7 +15,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0c7a63">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=1798311428">
+<link rel="preload" href="/assets/fonts/bricolage-grotesque-500-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/style.css?v=1798312875">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tidystatement.app/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://tidystatement.app/guides/"},{"@type":"ListItem","position":3,"name":"How to convert a PDF bank statement to Excel without uploading it anywhere","item":"https://tidystatement.app/guides/convert-pdf-bank-statement-to-excel-without-uploading/"}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to convert a PDF bank statement to Excel without uploading it anywhere","description":"Most PDF statement converters send your statement to a server. Here is how to do the conversion on your own computer, and how to check that nothing was sent.","datePublished":"2026-12-26","dateModified":"2026-12-26","author":{"@type":"Organization","name":"TidyStatement"},"publisher":{"@type":"Organization","name":"TidyStatement"},"mainEntityOfPage":"https://tidystatement.app/guides/convert-pdf-bank-statement-to-excel-without-uploading/"}</script>
 </head>
@@ -47,7 +48,7 @@
 <h2>Option 3: copy and paste</h2>
 <p>For a single page you can select the table in a PDF reader and paste it into Excel, then use <strong>Data → Text to Columns</strong>. It breaks down quickly on statements longer than a page.</p>
 <h2>What about scanned statements?</h2>
-<p>A scan is a photograph: there is no text inside the PDF to read. It needs OCR first. If you have online banking access, download the statement again as a PDF instead. Downloaded statements contain real text and convert accurately.</p>
+<p>A scan is a photograph: there is no text inside the PDF, so it has to be recognised first. TidyStatement does that on your device as well, so a scan is not uploaded either. See <a href="/scanned-bank-statement-to-excel/">converting a scanned statement</a>. If you have online banking access, a downloaded PDF is still the better source because it contains the exact text.</p>
 <h2>Check the result</h2>
 <p>Whatever tool you use, compare the totals with the statement. When a statement prints a running balance, TidyStatement checks every row against it and shows a “balances check out” badge when each amount agrees.</p>
 <div class="callout"><p><strong>Convert a statement now.</strong> <a href="/">Open the converter</a>, drop in a PDF, CSV or Excel statement and download the format you need. It runs in your browser and nothing is uploaded.</p></div>
@@ -62,11 +63,11 @@
 <div><h4>Learn</h4><ul>
 <li><a href="/guides/">Guides</a></li><li><a href="/banks/">Supported banks</a></li><li><a href="/tools/qbo-viewer/">QBO file viewer</a></li><li><a href="/tools/ofx-viewer/">OFX file viewer</a></li><li><a href="/guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a></li></ul></div>
 <div><h4>TidyStatement</h4><ul>
-<li><a href="/pricing/">Pricing</a></li><li><a href="/credit-card-statement-converter/">Credit card statements</a></li><li><a href="/use/accountants-and-bookkeepers/">For accountants</a></li><li><a href="/alternatives/online-bank-statement-converters/">Why no upload</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li></ul></div>
+<li><a href="/pricing/">Pricing</a></li><li><a href="/scanned-bank-statement-to-excel/">Scanned statements (OCR)</a></li><li><a href="/credit-card-statement-converter/">Credit card statements</a></li><li><a href="/use/accountants-and-bookkeepers/">For accountants</a></li><li><a href="/alternatives/online-bank-statement-converters/">Why no upload</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li></ul></div>
 </div>
 <p class="legal">© 2026 TidyStatement. Statements are converted in your browser and never uploaded. TidyStatement is an independent tool and is not affiliated with, endorsed by or sponsored by any bank or software company named on this site. All trademarks belong to their owners.</p>
 </div></footer>
 
-<script src="/assets/app.js?v=1798311428"></script>
+<script src="/assets/app.js?v=1798312875"></script>
 </body>
 </html>

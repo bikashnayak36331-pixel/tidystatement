@@ -44,7 +44,7 @@ export const COMBOS = {
 };
 
 export const SOURCE_TIPS = {
-  pdf: 'Use the original PDF you downloaded from online banking, not a scan or a photo. Downloaded statements contain real text, which is what makes accurate conversion possible. Password-protected PDFs are fine: you type the password on your own device.',
+  pdf: 'The PDF you download from online banking gives the cleanest result. Scanned PDFs and photos work too: they are read with text recognition on your device. Downloaded statements contain real text, which is what makes accurate conversion possible. Password-protected PDFs are fine: you type the password on your own device.',
   csv: 'Drop the CSV exactly as your bank exported it. Header rows, notes above the table, semicolon or tab separators, split debit and credit columns and European number formats are all detected automatically.',
   excel: 'Drop the .xlsx your bank or your bookkeeper produced. The first worksheet is read, and the date, description and amount columns are detected from the header row.',
   ofx: 'Drop the .ofx file from your bank. All statement transactions inside it are read, including cheque numbers and memos.',
@@ -123,7 +123,7 @@ export const GUIDES = [
     body: `
 <p>QuickBooks Desktop has one way to import bank transactions from a file: a Web Connect file with the extension <code>.qbo</code>. It will not import a PDF, and it will not import a bank CSV. If your bank does not offer a QuickBooks download, or the months you need have dropped out of online banking, you need to convert the statement first.</p>
 <h2>Step 1: get the statement</h2>
-<p>Download the statement PDF from online banking, or export the transactions as CSV if the bank offers it. A CSV is the cleaner source when you have the choice. For PDFs, use the file you downloaded, not a scan.</p>
+<p>Download the statement PDF from online banking, or export the transactions as CSV if the bank offers it. A CSV is the cleaner source when you have the choice. For PDFs, the file you downloaded is best; a scan also works and is read on your device.</p>
 <h2>Step 2: convert it to QBO</h2>
 <ol><li>Open the <a href="{BASE}convert/pdf-to-qbo/">PDF to QBO</a> or <a href="{BASE}convert/csv-to-qbo/">CSV to QBO</a> converter and drop the file in.</li>
 <li>Check the preview. Money out should be negative and money in positive. If the statement prints a running balance, look for the “balances check out” badge: it means every row agrees with the balance on the statement.</li>
@@ -179,7 +179,7 @@ export const GUIDES = [
 <h2>Option 3: copy and paste</h2>
 <p>For a single page you can select the table in a PDF reader and paste it into Excel, then use <strong>Data → Text to Columns</strong>. It breaks down quickly on statements longer than a page.</p>
 <h2>What about scanned statements?</h2>
-<p>A scan is a photograph: there is no text inside the PDF to read. It needs OCR first. If you have online banking access, download the statement again as a PDF instead. Downloaded statements contain real text and convert accurately.</p>
+<p>A scan is a photograph: there is no text inside the PDF, so it has to be recognised first. TidyStatement does that on your device as well, so a scan is not uploaded either. See <a href="{BASE}scanned-bank-statement-to-excel/">converting a scanned statement</a>. If you have online banking access, a downloaded PDF is still the better source because it contains the exact text.</p>
 <h2>Check the result</h2>
 <p>Whatever tool you use, compare the totals with the statement. When a statement prints a running balance, TidyStatement checks every row against it and shows a “balances check out” badge when each amount agrees.</p>` },
   {

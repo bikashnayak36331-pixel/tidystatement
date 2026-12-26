@@ -46,6 +46,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0c7a63">
 <link rel="icon" href="${BASE}assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="${BASE}assets/fonts/bricolage-grotesque-500-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${BASE}assets/style.css?v=${V}">
 ${ld}
 </head>
@@ -73,7 +74,7 @@ ${body}
 <div><h4>Learn</h4><ul>
 <li><a href="${BASE}guides/">Guides</a></li><li><a href="${BASE}banks/">Supported banks</a></li><li><a href="${BASE}tools/qbo-viewer/">QBO file viewer</a></li><li><a href="${BASE}tools/ofx-viewer/">OFX file viewer</a></li><li><a href="${BASE}guides/qbo-qfx-ofx-qif-difference/">QBO vs QFX vs OFX vs QIF</a></li></ul></div>
 <div><h4>TidyStatement</h4><ul>
-<li><a href="${BASE}pricing/">Pricing</a></li><li><a href="${BASE}credit-card-statement-converter/">Credit card statements</a></li><li><a href="${BASE}use/accountants-and-bookkeepers/">For accountants</a></li><li><a href="${BASE}alternatives/online-bank-statement-converters/">Why no upload</a></li><li><a href="${BASE}contact/">Contact</a></li><li><a href="${BASE}privacy/">Privacy</a></li><li><a href="${BASE}terms/">Terms</a></li></ul></div>
+<li><a href="${BASE}pricing/">Pricing</a></li><li><a href="${BASE}scanned-bank-statement-to-excel/">Scanned statements (OCR)</a></li><li><a href="${BASE}credit-card-statement-converter/">Credit card statements</a></li><li><a href="${BASE}use/accountants-and-bookkeepers/">For accountants</a></li><li><a href="${BASE}alternatives/online-bank-statement-converters/">Why no upload</a></li><li><a href="${BASE}contact/">Contact</a></li><li><a href="${BASE}privacy/">Privacy</a></li><li><a href="${BASE}terms/">Terms</a></li></ul></div>
 </div>
 <p class="legal">© ${new Date().getFullYear()} TidyStatement. Statements are converted in your browser and never uploaded. TidyStatement is an independent tool and is not affiliated with, endorsed by or sponsored by any bank or software company named on this site. All trademarks belong to their owners.</p>
 </div></footer>
@@ -86,7 +87,7 @@ ${tool ? `<script src="${BASE}assets/vendor/fflate.min.js?v=${V}"></script>\n<sc
 
 const toolBlock = ({ to = 'xlsx', order = '', currency = '' } = {}) =>
   `<div class="tool"><div id="ts-app" data-to="${to}"${order ? ` data-order="${order}"` : ''}${currency ? ` data-currency="${currency}"` : ''}><noscript><p>TidyStatement converts files inside your browser, so it needs JavaScript switched on.</p></noscript></div></div>`;
-const ticks = '<ul class="ticks"><li>Runs in your browser</li><li>Nothing is uploaded</li><li>No account needed</li><li>Free for small statements</li></ul>';
+const ticks = '<ul class="ticks"><li>Nothing is uploaded</li><li>Scans and photos too</li><li>Every row checked against the balance</li><li>No account</li></ul>';
 const crumbs = items => `<nav class="crumbs" aria-label="Breadcrumb">${items.map((c, i) => i < items.length - 1 ? `<a href="${BASE}${c[1]}">${esc(c[0])}</a> › ` : esc(c[0])).join('')}</nav>`;
 const crumbLd = items => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], item: SITE + c[1] })) });
 const faqHtml = faqs => `<div class="faq">${faqs.map(f => `<details><summary>${esc(f[0])}</summary><p>${f[1]}</p></details>`).join('')}</div>`;
@@ -97,7 +98,7 @@ const comboName = (from, to) => `${FORMATS[from].name} to ${FORMATS[to].name}`;
 
 const COMMON_FAQ = [
   ['Is my bank statement uploaded to a server?', 'No. The file is opened by code running inside your browser tab and converted on your own device. You can load the page, disconnect from the internet and it still works. The only things this site sends are an anonymous page count and, if you buy Pro, a licence check.'],
-  ['Does it work with scanned or photographed statements?', 'Not yet. A scan is an image with no text inside it. Use the PDF you download from online banking instead: those contain real text and convert accurately.'],
+  ['Does it work with scanned or photographed statements?', 'Yes. Scanned PDFs and photos are read with text recognition that runs on your own device, so they are not uploaded either. Clear, straight scans work best. Where the statement prints a running balance, every row is checked against it and any row that cannot be confirmed is marked “check” so you know exactly what to compare. Text recognition currently covers English-language statements.'],
   ['What does the free version include?', 'Everything, for statements of up to 20 transactions. Longer statements are shown in full on screen so you can check the result, and the free download contains the first 20 rows. Pro removes the limit for a one-time payment of $19.'],
   ['Can I convert several statements at once?', 'Yes. Drop several files together and they are combined into one list in the order you added them, ready to download as a single file.'],
   ['My PDF is password-protected. Will it work?', 'Yes. You are asked for the password and it is used on your device only to open the file.']
@@ -110,15 +111,17 @@ function home() {
     ['How do I know the conversion is correct?', 'Every row is shown before you download. When a statement prints a running balance, each amount is checked against it and a “balances check out” badge appears when all rows agree.']];
   const body = `
 <div class="wrap">
-<section class="hero">
-<h1>Convert bank statements to Excel, CSV and QuickBooks without uploading them</h1>
-<p class="lead">Drop a PDF, CSV or Excel statement. TidyStatement reads it inside your browser and gives you clean transactions for Excel, QuickBooks, Quicken, Xero, OFX or QIF. The statement never leaves your device.</p>
-${ticks}
+<section class="hero hero-home">
+<div class="hero-text"><p class="eyebrow">Bank statement converter</p>
+<h1>Statements in. Verified rows out. Nothing uploaded.</h1>
+<p class="lead">Drop a PDF, a scan, a photo, or a CSV or Excel export. TidyStatement reads it inside your browser, checks every row against the running balance, and gives you clean transactions for Excel, QuickBooks, Quicken, Xero, OFX or QIF. The statement never leaves your device.</p>
+${ticks}</div>
+<div class="ledger" aria-hidden="true"><div class="ledger-head"><span>statement-jan.pdf</span><span class="pill">50 of 50 verified</span></div><table><tbody><tr><td>✓</td><td>02 Jan</td><td>Rent · Oak Street</td><td class="n neg">-1,450.00</td><td class="n">3,365.83</td></tr><tr><td>✓</td><td>03 Jan</td><td>Coffee House</td><td class="n neg">-4.75</td><td class="n">3,361.08</td></tr><tr><td>✓</td><td>08 Jan</td><td>Interest</td><td class="n pos">0.42</td><td class="n">3,361.50</td></tr><tr class="flag"><td><i>check</i></td><td>09 Jan</td><td>Electric Co</td><td class="n neg">-131.20</td><td class="n">3,230.30</td></tr></tbody></table><div class="ledger-foot"><span>Excel</span><span>QBO</span><span>OFX</span><span>CSV</span><span>Xero</span></div></div>
 </section>
 ${toolBlock({ to: 'xlsx' })}
 <section class="section">
 <h2>How it works</h2>
-${steps(['<strong>Drop your statement.</strong> A PDF downloaded from online banking, a CSV or Excel export, or an OFX, QFX, QBO or QIF file.', '<strong>Check the preview.</strong> Dates, descriptions and amounts are laid out in a table. If the statement prints a running balance, every row is checked against it.', '<strong>Download.</strong> Pick the format your software wants and save the file.'])}
+${steps(['<strong>Drop your statement.</strong> A PDF from online banking, a scanned PDF or photo, a CSV or Excel export, or an OFX, QFX, QBO or QIF file.', '<strong>See what was verified.</strong> Each row that agrees with the statement’s running balance gets a ✓. Anything that could not be confirmed is marked “check”, so you know exactly which rows to compare.', '<strong>Download.</strong> Pick the format your software wants and save the file.'])}
 </section>
 <section class="section">
 <h2>Why convert on your own device?</h2>
@@ -128,13 +131,14 @@ ${steps(['<strong>Drop your statement.</strong> A PDF downloaded from online ban
 <tr><td>Account needed</td><td><strong>No</strong></td><td>Usually</td></tr>
 <tr><td>Works offline once loaded</td><td><strong>Yes</strong></td><td>No</td></tr>
 <tr><td>Price for regular use</td><td><strong>$19 once</strong></td><td>Monthly subscription or page credits</td></tr>
-<tr><td>Scanned statements (OCR)</td><td>Not yet</td><td>Often</td></tr>
+<tr><td>Scanned statements and photos</td><td><strong>Yes, read on your device</strong></td><td>Yes, after upload</td></tr>
+<tr><td>Rows checked against the running balance</td><td><strong>Every row</strong></td><td>Varies</td></tr>
 </tbody></table></div>
 </section>
 <section class="section">
 <h2>Popular conversions</h2>
 <ul class="linkgrid">${['pdf-excel', 'pdf-csv', 'pdf-qbo', 'pdf-quickbooks-online', 'pdf-xero', 'pdf-qfx', 'csv-qbo', 'csv-ofx', 'csv-qfx', 'csv-xero', 'excel-qbo', 'qfx-qbo', 'ofx-qbo', 'qbo-csv', 'qif-csv', 'pdf-ynab'].map(c => { const [f, ...t] = c.split('-'); const to = t.join('-'); return `<li><a href="${BASE}convert/${comboSlug(f, to)}/">${comboName(f, to)}</a></li>`; }).join('')}</ul>
-<p><a href="${BASE}convert/">See all converters</a> · <a href="${BASE}banks/">Browse by bank</a> · <a href="${BASE}for/">Browse by accounting software</a> · <a href="${BASE}credit-card-statement-converter/">Credit card statements</a></p>
+<p><a href="${BASE}convert/">See all converters</a> · <a href="${BASE}banks/">Browse by bank</a> · <a href="${BASE}for/">Browse by accounting software</a> · <a href="${BASE}credit-card-statement-converter/">Credit card statements</a> · <a href="${BASE}scanned-bank-statement-to-excel/">Scanned statements</a></p>
 <h2>Who uses it</h2>
 <ul class="linkgrid">${[['accountants-and-bookkeepers', 'Accountants and bookkeepers'], ['tax-return', 'Tax returns'], ['mortgage-and-loan-applications', 'Mortgage and loan applications'], ['landlords', 'Landlords'], ['small-business', 'Small businesses']].map(u => `<li><a href="${BASE}use/${u[0]}/">${u[1]}</a></li>`).join('')}</ul>
 </section>
@@ -152,8 +156,8 @@ ${faqHtml(faqs)}
 </div>`;
   write('index.html', layout({
     rel: 'index.html', tool: true, priority: '1.0',
-    title: 'TidyStatement – Private Bank Statement Converter (PDF, CSV to Excel, QBO, OFX)',
-    desc: 'Convert bank statements from PDF, CSV or Excel to Excel, CSV, QuickBooks QBO, Quicken QFX, OFX, QIF and Xero. Runs in your browser: your statement is never uploaded.',
+    title: 'TidyStatement – Private Bank Statement Converter (PDF, Scans, CSV to Excel, QBO, OFX)',
+    desc: 'Convert bank statements from PDF, scans, photos, CSV or Excel to Excel, CSV, QuickBooks QBO, Quicken QFX, OFX, QIF and Xero. Runs in your browser with every row checked against the balance. Nothing is uploaded.',
     body,
     jsonld: [{ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'TidyStatement', applicationCategory: 'FinanceApplication', operatingSystem: 'Any (web browser)', url: SITE, description: 'Bank statement converter that runs in the browser. Converts PDF, CSV and Excel statements to Excel, CSV, QBO, QFX, OFX, QIF and Xero formats without uploading the file.', offers: [{ '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD' }, { '@type': 'Offer', name: 'Pro lifetime licence', price: '19', priceCurrency: 'USD' }] }, faqLd(faqs)]
   }));
@@ -173,7 +177,7 @@ function converters() {
       [`Is this ${name} converter free?`, 'Yes for statements of up to 20 transactions. Longer statements are previewed in full, and the free download contains the first 20 rows. Unlimited conversions cost $19 once.'],
       ...(to === 'qbo' ? [['Will QuickBooks accept the file?', 'The .qbo file is written in the Web Connect format with a bank ID (INTU.BID) that current QuickBooks versions recognise, an account block and a unique ID for every transaction. If your version of QuickBooks Desktop is past its supported window, Intuit blocks all Web Connect imports regardless of the file.']] : []),
       ...(to === 'qfx' ? [['Will Quicken accept the file?', 'The .qfx file is written in the Web Connect format with a bank ID (INTU.BID) and unique transaction IDs. Quicken checks the bank ID against its own list of institutions; if your accountant or bank has given you a specific ID you can enter it as a custom value.']] : []),
-      ...(from === 'pdf' ? [['Which PDF statements work?', 'Text-based statements, which is what banks provide when you download a statement from online banking. Layouts with one amount column, separate money-in and money-out columns, running balances and multi-line descriptions are handled. Scanned statements are not supported yet.']] : []),
+      ...(from === 'pdf' ? [['Which PDF statements work?', 'Text-based statements, which is what banks provide when you download a statement from online banking. Layouts with one amount column, separate money-in and money-out columns, running balances and multi-line descriptions are handled. Scanned PDFs and photos are read with on-device text recognition, and rows that cannot be confirmed against the running balance are marked for you to check.']] : []),
       ...COMMON_FAQ.slice(0, 2)
     ];
     const related = [...COMBOS[from].filter(t => t !== to).map(t => [from, t]), ...Object.keys(COMBOS).filter(f => f !== from && COMBOS[f].includes(to)).map(f => [f, to])].slice(0, 12);
@@ -247,7 +251,7 @@ ${toolBlock({ to: TARGET_ID[primary], order: C.order, currency: C.currency })}
 <section class="section prose">
 <h2>Converting a ${esc(b.name)} ${what}</h2>
 <p>${TYPE_COPY[b.type](esc(b.name))}</p>
-${steps([`<strong>Get the ${what}.</strong> Sign in to ${esc(b.name)}, open the account and look for Statements or Documents to download the PDF. If there is a Download or Export option on the transaction list, a CSV export also works and is often the cleanest source.`, `<strong>Drop it here.</strong> The file is read on your device. For a PDF, use the downloaded file rather than a scan.`, `<strong>Check and download.</strong> Review the rows, pick ${softLabel[primary]} or any other format, and save the file.`])}
+${steps([`<strong>Get the ${what}.</strong> Sign in to ${esc(b.name)}, open the account and look for Statements or Documents to download the PDF. If there is a Download or Export option on the transaction list, a CSV export also works and is often the cleanest source.`, `<strong>Drop it here.</strong> The file is read on your device. A PDF downloaded from online banking gives the cleanest result; scans and photos are read with on-device text recognition.`, `<strong>Check and download.</strong> Review the rows, pick ${softLabel[primary]} or any other format, and save the file.`])}
 <h2>${esc(C.name === 'Worldwide' ? 'Statement details' : C.name + ' statement details')} it handles</h2>
 <ul>
 <li><strong>Dates</strong> written like ${C.dateEx}. Where a date such as 03/04 could be read two ways, it is read ${C.order === 'DMY' ? 'day first' : 'month first'} on this page, and you can change that under “Adjust”.</li>
@@ -343,7 +347,7 @@ function staticPages() {
   write('privacy/index.html', layout({
     rel: 'privacy/index.html', priority: '0.3', title: 'Privacy | TidyStatement', desc: 'What TidyStatement does and does not collect. Statements are converted in your browser and never uploaded.',
     body: `<div class="wrap"><article class="prose"><section class="hero" style="padding-bottom:0">${crumbs([['Home', ''], ['Privacy', 'privacy/']])}<h1>Privacy</h1><p class="lead">The short version: your statements stay on your device.</p></section>
-<h2>Your statements</h2><p>Files you add are opened and converted by code running in your browser. They are not uploaded, and neither the transactions nor the file names are sent anywhere. Closing the tab discards them.</p>
+<h2>Your statements</h2><p>Files you add are opened and converted by code running in your browser. They are not uploaded, and neither the transactions nor the file names are sent anywhere. Scanned statements and photos are read by a text-recognition engine that is downloaded to your browser and runs on your device, so they are not uploaded either. Closing the tab discards them.</p>
 <h2>What this site does send</h2><ul>
 <li><strong>Anonymous counts.</strong> When a page loads, and when a conversion or download happens, the site adds one to a counter, for example “page /convert/pdf-to-excel/ viewed” or “a PDF was converted”. The count records the page address and the website that linked to us. It contains no identifier, no cookie and nothing from your statement.</li>
 <li><strong>Licence checks.</strong> If you enter a licence key, the key is sent to our licence service to confirm it is valid.</li>
@@ -481,10 +485,10 @@ const USES = {
   'small-business': { h: 'Bank statement converter for small businesses', lead: 'Catching up on bookkeeping, switching accounting software or missing a bank feed? Convert the statements and import them.', pts: [['Catch-up bookkeeping', 'Bank feeds rarely go back more than a few months. PDF statements for any period convert to QBO, OFX or CSV your software imports.'], ['Switching software', 'Read QBO, QFX, OFX or QIF exports from the old system and write the format the new one wants.'], ['Card accounts too', 'Credit card statements convert the same way. Tick “Flip signs” so purchases are negative.'], ['No one else sees your books', 'The conversion runs on your own computer.']] }
 };
 const ALTS = {
-  docuclipper: { name: 'DocuClipper', kind: 'a cloud service that extracts data from uploaded statements using OCR, sold on subscription plans', better: 'you work with scanned or photographed statements, need invoices and receipts processed too, or want team accounts and integrations' },
-  moneythumb: { name: 'MoneyThumb', kind: 'a family of statement converters sold as separate products for specific format pairs', better: 'you need scanned statements read with OCR or want an installed desktop program' },
+  docuclipper: { name: 'DocuClipper', kind: 'a cloud service that extracts data from uploaded statements using OCR, sold on subscription plans', better: 'you need invoices and receipts processed too, want team accounts and integrations, or work with very poor scans, handwriting or statements that are not in English' },
+  moneythumb: { name: 'MoneyThumb', kind: 'a family of statement converters sold as separate products for specific format pairs', better: 'you want an installed desktop program' },
   propersoft: { name: 'ProperSoft', kind: 'desktop conversion software for Windows and Mac, licensed per product', better: 'you prefer an installed application and convert large batches on one machine' },
-  'online-bank-statement-converters': { name: 'online bank statement converters', kind: 'websites where you upload a statement and download a spreadsheet, usually priced by page or by monthly plan', better: 'your statements are scans that need OCR' }
+  'online-bank-statement-converters': { name: 'online bank statement converters', kind: 'websites where you upload a statement and download a spreadsheet, usually priced by page or by monthly plan', better: 'your scans are very poor quality or not in English' }
 };
 function morePages() {
   const softKeys = Object.keys(SOFTWARE);
@@ -532,8 +536,8 @@ ${toolBlock({ to: TARGET_ID[S.best[0]] })}
 <tr><td>Price</td><td>Free up to 20 transactions per conversion; $19 once for unlimited.</td></tr>
 <tr><td>Formats</td><td>Reads PDF, CSV, Excel, OFX, QFX, QBO, QIF. Writes Excel, CSV, QBO, QFX, OFX, QIF, Xero, QuickBooks Online and YNAB layouts.</td></tr>
 <tr><td>Accuracy check</td><td>Each row is verified against the statement’s running balance where one is printed.</td></tr>
-<tr><td>Scanned statements (OCR)</td><td>Not supported yet.</td></tr></tbody></table></div>
-<h2>When ${generic ? 'an upload-based converter' : esc(A.name)} is the better choice</h2><p>Choose ${generic ? 'one of them' : esc(A.name)} if ${esc(A.better)}. TidyStatement reads the text inside downloaded PDF statements; it cannot read a photograph of a page.</p>
+<tr><td>Scanned statements and photos</td><td>Yes. Read with text recognition on your device (English, clear scans work best); unconfirmed rows are marked.</td></tr></tbody></table></div>
+<h2>When ${generic ? 'an upload-based converter' : esc(A.name)} is the better choice</h2><p>Choose ${generic ? 'one of them' : esc(A.name)} if ${esc(A.better)}. TidyStatement’s on-device text recognition handles clear English-language scans; it is not built for handwriting or badly blurred photos.</p>
 <h2>When TidyStatement is the better choice</h2><ul><li>You are not allowed, or not willing, to upload statements to a third party.</li><li>You convert statements now and then and do not want a subscription.</li><li>Your statements are PDFs downloaded from online banking, or CSV exports.</li><li>You want to see the full result before paying anything.</li></ul>
 <p class="muted">Descriptions of other products are general and based on public information in December 2026. Check their websites for current features and prices. TidyStatement is not affiliated with ${generic ? 'any of them' : esc(A.name)}.</p></section></div>` }));
   }
@@ -554,9 +558,25 @@ ${toolBlock({ to: TARGET_ID[S.best[0]] })}
   const cfaq = [['Why are the amounts the wrong way round?', 'Card statements show purchases as positive numbers. Accounting software expects purchases on a card account to be negative. Tick “Flip signs” under Adjust and they are reversed.'], ['Which account type should I choose for QBO or QFX?', 'Credit card. The file is then written with a credit card account block, which QuickBooks and Quicken need to offer your card accounts during import.'], COMMON_FAQ[0], COMMON_FAQ[2]];
   write('credit-card-statement-converter/index.html', layout({ rel: 'credit-card-statement-converter/index.html', tool: true, priority: '0.9', title: 'Credit Card Statement Converter – PDF to Excel, CSV, QBO | TidyStatement', desc: 'Convert a credit card statement PDF to Excel, CSV, QBO, QFX or OFX. Flip signs for accounting software. Runs in your browser, nothing uploaded.', jsonld: [crumbLd(ccr), faqLd(cfaq)],
     body: `<div class="wrap"><section class="hero">${crumbs(ccr)}<h1>Credit card statement converter</h1><p class="lead">Turn a credit card statement PDF into Excel, CSV, QBO, QFX or OFX. Purchases, payments and refunds are picked out, and one tick flips the signs for your accounting software. The statement is never uploaded.</p>${ticks}</section>${toolBlock({ to: 'xlsx' })}
-<section class="section prose"><h2>How to convert a card statement</h2>${steps(['<strong>Drop the statement PDF.</strong> Use the file downloaded from your card provider, not a scan.', '<strong>Flip the signs if needed.</strong> If purchases show in green as positive, open Adjust and tick “Flip signs” so spending is negative and payments are positive.', '<strong>Choose the format.</strong> For QBO, QFX or OFX set Account type to Credit card. For analysis choose Excel.'])}
+<section class="section prose"><h2>How to convert a card statement</h2>${steps(['<strong>Drop the statement PDF.</strong> The file downloaded from your card provider gives the cleanest result; scans and photos also work.', '<strong>Flip the signs if needed.</strong> If purchases show in green as positive, open Adjust and tick “Flip signs” so spending is negative and payments are positive.', '<strong>Choose the format.</strong> For QBO, QFX or OFX set Account type to Credit card. For analysis choose Excel.'])}
 <p>Statements with a transaction date and a posting date use the first date on each line. Lines marked CR are treated as credits.</p>
 <p>More detail: <a href="${BASE}guides/credit-card-statement-to-quickbooks/">getting a card statement into QuickBooks or Xero</a>. Card providers: ${blist.filter(b => BANKS.find(x => x[0] === b.name)[2] === 'card').map(b => `<a href="${BASE}bank/${b.slug}/">${esc(b.name)}</a>`).join(', ')}.</p><h2>Questions</h2>${faqHtml(cfaq)}</section></div>` }));
+
+  const scr = [['Home', ''], ['Scanned statements', 'scanned-bank-statement-to-excel/']];
+  const sfaq = [
+    ['How accurate is it on scanned statements?', 'On clear, straight scans it reads the large majority of rows exactly. It does not ask you to trust that: where the statement prints a running balance, every amount is checked against the change in balance. Rows that agree get a ✓. A single misread digit is corrected from the balances on either side. Anything that still cannot be confirmed is marked “check”, so you compare only those rows with the paper.'],
+    ['Is my scan uploaded for text recognition?', 'No. The recognition engine is downloaded to your browser once (about 7 MB) and runs on your device. The scan itself never leaves it.'],
+    ['What kinds of scans work?', 'Flatbed or scanner-app scans and sharp, well-lit photos of English-language statements, as PDF, PNG or JPG. Tilted pages are straightened automatically. Blurry or shadowed photos, handwriting and other alphabets give poor results.'],
+    ['What if the statement has no running balance?', 'Then amounts cannot be proven arithmetically. Rows the engine was unsure about are still marked, and you should compare the totals with the summary printed on the statement.'],
+    ['Can I fix a row myself?', 'Yes. Use the ✎ button to correct an amount, ± to flip its sign and × to remove a row before you download.']
+  ];
+  write('scanned-bank-statement-to-excel/index.html', layout({ rel: 'scanned-bank-statement-to-excel/index.html', tool: true, priority: '0.9', title: 'Scanned Bank Statement to Excel – OCR That Runs on Your Device | TidyStatement', desc: 'Convert a scanned bank statement or a photo to Excel, CSV or QBO. Text recognition runs in your browser, nothing is uploaded, and every row is checked against the running balance.', jsonld: [crumbLd(scr), faqLd(sfaq)],
+    body: `<div class="wrap"><section class="hero">${crumbs(scr)}<h1>Convert a scanned bank statement to Excel</h1><p class="lead">Drop a scanned PDF or a photo of a statement. Text recognition runs on your own device, each row is checked against the statement’s running balance, and anything that could not be confirmed is marked for you. Nothing is uploaded.</p>${ticks}</section>${toolBlock({ to: 'xlsx' })}
+<section class="section prose"><h2>How scanned statements are read</h2>${steps(['<strong>Recognise.</strong> The page is straightened and read by an OCR engine running in your browser. Common misreads such as O for 0 or l for 1 inside amounts and dates are corrected.', '<strong>Rebuild the table.</strong> Words are grouped into rows and columns by their position on the page: date, description, money out, money in and balance.', '<strong>Prove it.</strong> For each row, the amount must equal the change in the running balance. Rows that pass get a ✓. If one digit was misread, the balances on either side show what it should be and it is corrected. Rows that cannot be proven are marked “check”.', '<strong>Download.</strong> Excel, CSV, QBO for QuickBooks, QFX, OFX, QIF, or the Xero and QuickBooks Online layouts.'])}
+<h2>Getting the best result</h2><ul><li>If you can sign in to online banking, download the statement as a PDF instead. A downloaded PDF contains the exact text and needs no recognition at all.</li><li>Scan at 200 dpi or more, or use your phone’s document-scan mode rather than the normal camera.</li><li>Keep the whole page in frame, flat and evenly lit.</li><li>One statement page per image.</li></ul>
+<div class="callout"><p><strong>Why the balance check matters.</strong> No text recognition is perfect, and with money a row that is nearly right is wrong. Checking every amount against the statement’s own arithmetic means you do not have to proof-read every line: you look only at the rows marked “check”.</p></div>
+<h2>Questions</h2>${faqHtml(sfaq)}
+<p>Related: <a href="${BASE}convert/pdf-to-excel/">PDF to Excel</a> · <a href="${BASE}convert/pdf-to-qbo/">PDF to QBO</a> · <a href="${BASE}guides/convert-pdf-bank-statement-to-excel-without-uploading/">converting without uploading</a></p></section></div>` }));
 }
 
 function extras(bankCount) {
@@ -570,10 +590,10 @@ function extras(bankCount) {
 > TidyStatement is a bank statement converter that runs entirely in the web browser. It converts PDF, CSV and Excel bank or credit card statements into Excel (.xlsx), CSV, QuickBooks Web Connect (.qbo), Quicken (.qfx), OFX, QIF and the CSV layouts used by Xero, QuickBooks Online and YNAB. The statement file is processed on the user's device and is never uploaded.
 
 - Price: free for statements of up to 20 transactions per conversion; $19 one-time for unlimited use. No subscription and no account.
-- Inputs: PDF (text-based, not scanned), CSV, Excel .xlsx, OFX, QFX, QBO, QIF.
+- Inputs: PDF (downloaded or scanned), photos (PNG, JPG), CSV, Excel .xlsx, OFX, QFX, QBO, QIF.
 - Outputs: Excel, CSV, QBO, QFX, OFX, QIF, Xero CSV, QuickBooks Online CSV, YNAB CSV.
 - Accuracy check: when a statement prints a running balance, every extracted row is verified against it.
-- Limits: scanned or photographed statements (OCR) are not supported.
+- Scanned statements and photos: read with OCR that runs in the browser (English); rows that cannot be confirmed against the running balance are flagged for review.
 
 ## Main pages
 - [Converter](${SITE}): the tool
