@@ -255,6 +255,92 @@ export const GUIDES = [
 
 export const MORE_GUIDES = [
   {
+    slug: 'bank-statement-xls-file-format-and-extension-dont-match', title: 'Bank statement .xls won’t open: “file format and extension don’t match”',
+    desc: 'Why Excel warns about the statement you downloaded from your bank, how to tell what the file really is, and three ways to get clean rows out of it.',
+    body: `
+<p>You download a statement from online banking as “Excel”, double-click it, and Excel says:</p>
+<blockquote><p>The file format and extension of “AccountStatement.xls” don’t match. The file could be corrupted or unsafe. Unless you trust its source, don’t open it. Do you want to open it anyway?</p></blockquote>
+<p>Or, for a file ending in .xlsx: “Excel cannot open the file because the file format or file extension is not valid.”</p>
+<h2>What the message means</h2>
+<p>The name of the file says one thing and its contents say another. Many banks do not produce a real Excel workbook. Their systems write something simpler and give it an Excel name so that it opens in Excel:</p>
+<ul><li><strong>A web page table.</strong> The file is HTML with a table in it, named .xls.</li>
+<li><strong>Plain text.</strong> Columns separated by tabs or commas, named .xls.</li>
+<li><strong>An old-format workbook with a new name.</strong> A genuine Excel 97–2003 file, but named .xlsx.</li></ul>
+<p>Excel notices the mismatch and warns you. If you downloaded the file yourself, just now, from your own bank’s website, a mismatch of this kind is the usual explanation. If the file arrived by email or from somewhere you do not recognise, treat the warning seriously and do not open it.</p>
+<h2>Find out what the file really is</h2>
+<p>Open it in a plain text editor (Notepad on Windows, TextEdit on a Mac) and look at the first line. Do not save from the editor.</p>
+<div class="scroll"><table class="cmp"><thead><tr><th>The file starts with</th><th>It really is</th><th>Rename it to</th></tr></thead><tbody>
+<tr><td><code>&lt;html</code>, <code>&lt;table</code> or <code>&lt;?xml</code></td><td>A web page or XML table</td><td>.html (or leave it and click Yes)</td></tr>
+<tr><td>Readable words with wide gaps or commas</td><td>Tab- or comma-separated text</td><td>.txt or .csv</td></tr>
+<tr><td><code>PK</code> followed by symbols</td><td>A modern workbook</td><td>.xlsx</td></tr>
+<tr><td><code>ÐÏ</code> followed by symbols</td><td>An Excel 97–2003 workbook</td><td>.xls</td></tr>
+</tbody></table></div>
+<h2>Fix 1: open it anyway, then save it properly</h2>
+<ol><li>Click <strong>Yes</strong> on the warning (only for a file you downloaded from your bank yourself).</li>
+<li>Choose <strong>File → Save As</strong> and pick <strong>Excel Workbook (.xlsx)</strong>.</li></ol>
+<p>The warning will not appear for the new copy. This does not work for the “not valid” error on a .xlsx file; use Fix 2 for that.</p>
+<h2>Fix 2: rename the file to what it really is</h2>
+<p>Use the table above. A .xlsx file that begins with <code>ÐÏ</code> opens normally once it is renamed to .xls. A text file opens cleanly through <strong>Data → From Text/CSV</strong>, where you can set each column’s type before loading.</p>
+<h2>After it opens: three things to check</h2>
+<ul><li><strong>Dates.</strong> A date such as 03/04/26 may be read as 4 March when the bank meant 3 April, and dates Excel cannot read stay as text, aligned left. Use <strong>Data → Text to Columns</strong> and set the column to Date with the right order (DMY for most banks outside the United States).</li>
+<li><strong>Amounts.</strong> Figures with commas or a trailing “Cr” or “Dr” arrive as text and will not add up. Check with a quick SUM.</li>
+<li><strong>The clutter around the table.</strong> Bank exports put the address, account details and a summary above and below the transactions. Sorting or filtering the sheet mixes those lines into your data unless you delete them first.</li></ul>
+<h2>Fix 3: skip Excel for the first step</h2>
+<p>TidyStatement reads the file by its contents, not its name, so it does not matter whether the “Excel” file is a web table, text or an old workbook. Drop it on the <a href="{BASE}">converter</a> and it:</p>
+<ul><li>finds the transaction table and ignores the address block and summary around it;</li>
+<li>turns dates into real dates and amounts into real numbers;</li>
+<li>checks each row against the running balance, if the statement has one;</li>
+<li>gives you a clean Excel or CSV file, or a file for QuickBooks or Xero.</li></ul>
+<p>The file is read on your own device and is not uploaded. It is free for statements of up to 20 transactions; longer ones are shown in full on screen and cost $19 once to download in full. A password-protected workbook has to have its password removed in Excel first.</p>
+<p>See also <a href="{BASE}convert/excel-to-csv/">Excel to CSV</a> and the page for <a href="{BASE}country/india/">banks in India</a>, where this kind of download is common.</p>` },
+  {
+    slug: 'upi-neft-imps-codes-in-bank-statement-explained', title: 'UPI, NEFT, IMPS and other codes in an Indian bank statement, explained',
+    desc: 'How to read the narration column of an Indian bank statement: what each part of a UPI, NEFT, RTGS or IMPS entry means, and how to turn it into a payee name for your books.',
+    body: `
+<p>The narration column of an Indian bank statement packs several facts into one line, joined by hyphens or slashes. Once you know the pattern you can pick out who was paid, through which app, and the reference number to quote if a payment goes missing.</p>
+<p>Formats differ from bank to bank and change over time, so treat the layouts below as typical, not exact. The names and numbers in the examples are made up.</p>
+<h2>UPI</h2>
+<p>A typical UPI entry looks like this:</p>
+<p><code>UPI-RAVI KUMAR-ravikumar@okaxis-UTIB0000123-412345678901-RENT MAY</code></p>
+<div class="scroll"><table class="cmp"><thead><tr><th>Part</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>UPI</td><td>The payment went through the Unified Payments Interface</td></tr>
+<tr><td>RAVI KUMAR</td><td>The other party’s name as registered with their bank</td></tr>
+<tr><td>ravikumar@okaxis</td><td>Their UPI ID (virtual payment address)</td></tr>
+<tr><td>UTIB0000123</td><td>The IFSC of their bank branch</td></tr>
+<tr><td>412345678901</td><td>The 12-digit UPI reference number. Quote this in any dispute</td></tr>
+<tr><td>RENT MAY</td><td>The note typed when paying, or a default such as “Payment from Phone”</td></tr>
+</tbody></table></div>
+<p>The ending of the UPI ID usually shows the app or bank behind it. Common ones: <code>@okaxis</code>, <code>@okhdfcbank</code>, <code>@okicici</code> and <code>@oksbi</code> for Google Pay; <code>@ybl</code>, <code>@ibl</code> and <code>@axl</code> for PhonePe; <code>@paytm</code> for Paytm; <code>@upi</code> for BHIM.</p>
+<h2>IFSC</h2>
+<p>An IFSC has 11 characters. The first four letters name the bank (HDFC, SBIN, ICIC, UTIB for Axis), the fifth is always 0, and the last six identify the branch.</p>
+<h2>NEFT, RTGS and IMPS</h2>
+<div class="scroll"><table class="cmp"><thead><tr><th>Code</th><th>What it is</th><th>Reference to look for</th></tr></thead><tbody>
+<tr><td>NEFT</td><td>Bank transfer settled in half-hourly batches</td><td>UTR, 16 characters</td></tr>
+<tr><td>RTGS</td><td>Bank transfer for larger amounts, settled at once</td><td>UTR, 22 characters</td></tr>
+<tr><td>IMPS</td><td>Instant transfer, any time of day</td><td>Reference (RRN), 12 digits</td></tr>
+</tbody></table></div>
+<p>The entry normally also carries the other party’s name and their bank’s IFSC. “CR” means money came in and “DR” means money went out, for example <code>NEFT CR-ICIC0000456-ACME TRADERS-YOUR NAME-ICICN26146123456</code>.</p>
+<h2>Other codes you will meet</h2>
+<div class="scroll"><table class="cmp"><thead><tr><th>Code</th><th>Usual meaning</th></tr></thead><tbody>
+<tr><td>POS</td><td>Card payment at a shop terminal or online, followed by the masked card number and the merchant</td></tr>
+<tr><td>ATW, ATM, NWD, NFS</td><td>Cash withdrawn at a cash machine. NWD and NFS usually mean another bank’s machine</td></tr>
+<tr><td>ACH D, NACH, ECS</td><td>An automatic debit under a mandate you signed: a loan EMI, SIP or insurance premium</td></tr>
+<tr><td>ACH C</td><td>An automatic credit, such as a dividend or refund</td></tr>
+<tr><td>CC … AUTOPAY</td><td>Your credit card bill paid automatically from this account</td></tr>
+<tr><td>EMI</td><td>A loan instalment</td></tr>
+<tr><td>INT PD, INT. CR</td><td>Interest the bank paid you</td></tr>
+<tr><td>CHQ DEP, CLG</td><td>A cheque you paid in, or a cheque cleared</td></tr>
+<tr><td>IB, INB, INF, BIL</td><td>A transfer or bill payment made in internet banking</td></tr>
+<tr><td>MMT</td><td>A mobile transfer, normally IMPS</td></tr>
+</tbody></table></div>
+<p>If a code is not listed, your bank’s statement usually has a legend on its last page.</p>
+<h2>Turning narrations into payees for your books</h2>
+<p>For bookkeeping you want a short payee and a category, not the whole line.</p>
+<ul><li><strong>In Excel:</strong> select the narration column and use <strong>Data → Text to Columns</strong>, delimited by the hyphen. The payee lands in the second column for UPI entries. Check the rows afterwards: a name or note that itself contains a hyphen is split in two.</li>
+<li><strong>In TidyStatement:</strong> convert the statement in the <a href="{BASE}">converter</a>, then add a <strong>payee rule</strong> from any row: text to match (a name or a UPI ID), the payee name to show and its category. The rule is applied to every statement you convert on that device, so regular payees are named once.</li></ul>
+<p>A credit card autopay line in the bank statement and the “payment received” line in the card statement are the same money. If you load both statements together, TidyStatement lets you link the two as a transfer so the payment is not counted as spending twice.</p>
+<p>Bank pages: <a href="{BASE}bank/hdfc-bank/">HDFC Bank</a>, <a href="{BASE}bank/state-bank-of-india/">State Bank of India</a>, <a href="{BASE}bank/icici-bank/">ICICI Bank</a>, <a href="{BASE}bank/axis-bank/">Axis Bank</a> and <a href="{BASE}bank/kotak-mahindra-bank/">Kotak Mahindra Bank</a>. If your download is an “Excel” file that Excel complains about, see <a href="{BASE}guides/bank-statement-xls-file-format-and-extension-dont-match/">this fix</a>.</p>` },
+  {
     slug: 'convert-photo-of-bank-statement-to-excel', title: 'How to convert a photo of a bank statement to Excel',
     desc: 'Turn a phone photo or scan of a paper statement into a spreadsheet, and know which rows to double-check.',
     body: `
