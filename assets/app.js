@@ -300,9 +300,9 @@
     state.files.push(f); render();
     var ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [, ''])[1].toLowerCase();
     var job;
-    if (ext === 'pdf' || file.type === 'application/pdf') {
+    var pdfFromBuf = function (buf) {
       f.kind = 'pdf';
-      job = readAs(file, 'buf').then(function (buf) {
+      return Promise.resolve(buf).then(function (buf) {
         var attempt = function (pw) {
           return pdfPages(buf.slice(0), pw).catch(function (err) {
             if (err && err.name === 'PasswordException') {
@@ -328,9 +328,15 @@
           });
         }, function (k, items) { f.pages[scanned[k]] = { items: items }; });
       });
-    } else if (/^(png|jpe?g|webp|bmp|gif)$/.test(ext) || /^image\//.test(file.type)) {
+    };
+    if (ext === 'pdf' || file.type === 'application/pdf') {
+      f.kind = 'pdf';
+      job = readAs(file, 'buf').then(pdfFromBuf);
+    } else if (/^(png|jpe?g|webp|bmp|gif|heic|heif|tiff?)$/.test(ext) || /^image\//.test(file.type)) {
       f.kind = 'pdf'; f.ocr = true; f.pages = [{ items: [] }];
-      job = createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bmp) {
+      job = Promise.resolve().then(function () { return createImageBitmap(file, { imageOrientation: 'from-image' }); }).catch(function () {
+        throw new Error(/^(heic|heif)$/.test(ext) || /hei[cf]/.test(file.type) ? 'This browser cannot open HEIC photos. On an iPhone, take a screenshot of the photo or share it as JPEG, then drop that file here.' : 'This browser could not open that image. Save it as JPEG or PNG and try again.');
+      }).then(function (bmp) {
         return ocrFile(f, 1, function () {
           var scale = Math.min(3, Math.max(1, 2550 / bmp.width)), c = document.createElement('canvas');
           c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
@@ -349,12 +355,26 @@
         var text = decodeText(buf), head = text.slice(0, 2000);
         if (/OFXHEADER|<OFX>/i.test(head) || ext === 'ofx' || ext === 'qfx' || ext === 'qbo') { f.kind = 'ofx'; f.text = text; }
         else if (/^\s*!Type:/im.test(head) || ext === 'qif') { f.kind = 'qif'; f.text = text; }
-        else if (/^%PDF/.test(head)) throw new Error('This file is a PDF with a different extension. Rename it to .pdf and try again.');
+        else if (/^%PDF/.test(head)) return pdfFromBuf(buf);
+        else if (/^(docx?|pptx?|zip|rar|7z|pages|numbers|key|exe|dmg)$/.test(ext)) throw new Error(/^(numbers)$/.test(ext) ? 'Numbers files cannot be read. In Numbers choose File → Export To → Excel or CSV, then drop that file here.' : 'This file type cannot be read. Drop the statement as a PDF, photo, CSV, Excel, OFX, QFX, QBO or QIF file.');
+        else if ((function (u) { return (u[0] === 0x50 && u[1] === 0x4B && u[2] === 3 && u[3] === 4) || (u[0] === 0xD0 && u[1] === 0xCF && u[2] === 0x11 && u[3] === 0xE0); })(new Uint8Array(buf, 0, Math.min(4, buf.byteLength)))) {
+          // A workbook saved with the wrong extension.
+          f.kind = 'table';
+          return readSpreadsheet(buf, f).then(function (rows) { if (!rows || !rows.length) throw new Error('No rows were found in this spreadsheet.'); f.rows = rows; });
+        }
         else { f.kind = 'table'; f.rows = TS.parseCSV(text); }
       });
     }
     job.then(function () { compute(f); f.status = 'ok'; if (!f.demo) ping('ev', 'file_' + (f.kind === 'table' ? (ext === 'xlsx' ? 'xlsx' : 'csv') : f.kind)); if (!f.demo) ping('ev', f.txns.length ? 'convert_ok' : 'convert_empty'); })
-      .catch(function (err) { f.status = 'error'; f.error = (err && err.message) || 'Could not read this file.'; ping('ev', 'convert_fail'); })
+      .catch(function (err) {
+        var msg = (err && err.message) || '', nm = (err && err.name) || '';
+        // What went wrong, as a class only: no file name, no message text, nothing from the statement.
+        var cls = /password/i.test(msg + nm) ? 'password' : /InvalidPDF|Invalid PDF|MissingPDF/i.test(msg + nm) ? 'badpdf' : /could not be loaded|could not start|Failed to fetch|dynamically imported|NetworkError|Importing a module|Load failed/i.test(msg) ? 'load' : /HEIC|could not open that image/i.test(msg) ? 'image' : /cannot be read|Numbers files/i.test(msg) ? 'type' : /No rows/i.test(msg) ? 'norows' : 'other';
+        f.status = 'error';
+        f.error = cls === 'badpdf' ? 'This file is not a readable PDF. It may be damaged or only partly downloaded. Download the statement again from your bank and retry.' : cls === 'load' && !/spreadsheet|text-recognition/.test(msg) ? 'Part of the converter could not be loaded. Check your connection, reload the page and try again.' : msg || 'Could not read this file.';
+        var kindOf = /^(pdf|csv|txt|xlsx|xls|ofx|qfx|qbo|qif|png|jpg|jpeg|heic|webp)$/.test(ext) ? ext : 'x';
+        ping('ev', 'convert_fail'); ping('ev', 'fail:' + kindOf + ':' + cls + (f.demo ? ':demo' : ''));
+      })
       .then(function () { state.fresh = true; if (!f.txns.length) state.tab = 'tx'; render(); state.fresh = false; });
   }
 
