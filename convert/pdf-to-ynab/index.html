@@ -16,7 +16,7 @@
 <meta name="theme-color" content="#0b1020">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/archivo-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/style.css?v=1798735574">
+<link rel="stylesheet" href="/assets/style.css?v=1798820731">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tidystatement.app/"},{"@type":"ListItem","position":2,"name":"Converters","item":"https://tidystatement.app/convert/"},{"@type":"ListItem","position":3,"name":"PDF to YNAB CSV","item":"https://tidystatement.app/convert/pdf-to-ynab/"}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do I convert PDF to YNAB CSV?","acceptedAnswer":{"@type":"Answer","text":"Drop the PDF bank statement onto this page, check the preview table, choose YNAB CSV and download. It takes a few seconds and nothing is installed."}},{"@type":"Question","name":"Is this PDF to YNAB CSV converter free?","acceptedAnswer":{"@type":"Answer","text":"Yes for statements of up to 20 transactions. Longer statements are previewed in full, and the free download contains the first 20 rows. Unlimited conversions cost $19 once."}},{"@type":"Question","name":"Which PDF statements work?","acceptedAnswer":{"@type":"Answer","text":"Text-based statements, which is what banks provide when you download a statement from online banking. Layouts with one amount column, separate money-in and money-out columns, running balances and multi-line descriptions are handled. Scanned PDFs and photos are read with on-device text recognition, and rows that cannot be confirmed against the running balance are marked for you to check."}},{"@type":"Question","name":"Is my bank statement uploaded to a server?","acceptedAnswer":{"@type":"Answer","text":"No. The file is opened by code running inside your browser tab and converted on your own device. You can load the page, disconnect from the internet and it still works. The only things this site sends are an anonymous page count and, if you buy Pro, a licence check."}},{"@type":"Question","name":"Does it work with scanned or photographed statements?","acceptedAnswer":{"@type":"Answer","text":"Yes. Scanned PDFs and photos are read with text recognition that runs on your own device, so they are not uploaded either. Clear, straight scans work best. Where the statement prints a running balance, every row is checked against it and any row that cannot be confirmed is marked “check” so you know exactly what to compare. Text recognition currently covers English-language statements."}}]}</script>
 </head>
@@ -47,6 +47,7 @@
 <h2>What to do with the YNAB CSV file</h2>
 <ol class="steps"><li>Open the account in YNAB and choose File Import (or drag the CSV onto the account).</li><li>Check the preview: outflows and inflows are already in separate columns.</li><li>Import, then approve the transactions.</li></ol>
 <p class="muted">Menu names can differ slightly between software versions.</p>
+
 <h2>About the two formats</h2>
 <p><strong>PDF.</strong> A PDF statement is a picture of a printed page with the text stored inside it. It is easy to read but there are no rows or columns, so spreadsheets and accounting software cannot import it directly.</p>
 <p><strong>YNAB CSV.</strong> YNAB imports a CSV with Date, Payee, Memo, Outflow and Inflow columns. Splitting the amount into outflow and inflow is what trips up most bank exports.</p>
@@ -69,10 +70,10 @@
 <div><h4>TidyStatement</h4><ul>
 <li><a href="/pricing/">Pricing</a></li><li><a href="/scanned-bank-statement-to-excel/">Scanned statements (OCR)</a></li><li><a href="/credit-card-statement-converter/">Credit card statements</a></li><li><a href="/use/accountants-and-bookkeepers/">For accountants</a></li><li><a href="/alternatives/online-bank-statement-converters/">Why no upload</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li></ul></div>
 </div>
-<p class="legal">© 2026 TidyStatement. Statements are converted in your browser and never uploaded. TidyStatement is an independent tool and is not affiliated with, endorsed by or sponsored by any bank or software company named on this site. All trademarks belong to their owners.</p>
+<p class="legal">© 2027 TidyStatement. Statements are converted in your browser and never uploaded. TidyStatement is an independent tool and is not affiliated with, endorsed by or sponsored by any bank or software company named on this site. All trademarks belong to their owners.</p>
 </div></footer>
-<script src="/assets/vendor/fflate.min.js?v=1798735574"></script>
-<script src="/assets/core.js?v=1798735574"></script>
-<script src="/assets/app.js?v=1798735574"></script>
+<script src="/assets/vendor/fflate.min.js?v=1798820731"></script>
+<script src="/assets/core.js?v=1798820731"></script>
+<script src="/assets/app.js?v=1798820731"></script>
 </body>
 </html>

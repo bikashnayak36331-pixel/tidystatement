@@ -206,6 +206,7 @@ ${steps([`<strong>Add your file.</strong> ${SOURCE_TIPS[from]}`, `<strong>Check 
 <h2>What to do with the ${esc(T.name)} file</h2>
 ${steps(IMPORT_STEPS[to])}
 <p class="muted">Menu names can differ slightly between software versions.</p>
+${fieldMap(from, to)}
 <h2>About the two formats</h2>
 <p><strong>${esc(F.name)}.</strong> ${F.about}</p>
 <p><strong>${esc(T.name)}.</strong> ${T.about}</p>
@@ -315,6 +316,51 @@ function guides() {
     desc: 'Plain-language guides to bank file formats, failed imports and getting statements into QuickBooks, Xero, Quicken and Excel.',
     body: `<div class="wrap"><section class="hero">${crumbs([['Home', ''], ['Guides', 'guides/']])}<h1>Guides</h1><p class="lead">Short, practical explanations of bank file formats and how to get statements into your software.</p></section><ul class="cards">${GUIDES.map(g => `<li class="card"><h3><a href="${BASE}guides/${g.slug}/">${esc(g.title)}</a></h3><p>${esc(g.desc)}</p></li>`).join('')}</ul></div>`
   }));
+}
+
+
+/* ---------- what is inside each file, and where each part goes ---------- */
+const OFX_SAMPLE = `<STMTTRN>
+<TRNTYPE>DEBIT
+<DTPOSTED>20260314120000
+<TRNAMT>-42.50
+<FITID>202603140001
+<NAME>CITY WATER UTILITY
+<MEMO>ACCOUNT 4471 MARCH
+</STMTTRN>`;
+const QIF_SAMPLE = `!Type:Bank
+D03/14/2026
+T-42.50
+N1042
+PCity Water Utility
+MAccount 4471 March
+^`;
+const READS = {
+  ofxlike: { sample: OFX_SAMPLE, intro: 'one transaction is a block of tagged lines', rows: [['DTPOSTED', 'the date the transaction posted', 'date'], ['TRNAMT', 'the amount, negative for money out', 'amount'], ['NAME', 'the payee or description', 'desc'], ['MEMO', 'extra detail, when the bank supplies it', 'memo'], ['CHECKNUM', 'the cheque number, when there is one', 'ref']], note: 'TRNTYPE and FITID are not needed in a spreadsheet: the sign of the amount already says whether money came in or went out.' },
+  qif: { sample: QIF_SAMPLE, intro: 'each line starts with a letter that says what it holds, and a caret (^) ends the transaction', rows: [['D', 'the date, in the order your software used (3/14/2026, 14/3/2026 or the old 3/14\'26 style)', 'date'], ['T', 'the amount, negative for money out (U is read when T is missing)', 'amount'], ['P', 'the payee', 'desc'], ['M', 'the memo', 'memo'], ['N', 'the cheque or reference number', 'ref']], note: 'QIF does not say whether dates are month-first or day-first. The order is worked out from the dates themselves, and you can set it by hand if every date in the file is ambiguous.' }
+};
+const LANDS = {
+  csv: { date: 'Date', amount: 'Amount, and also Money out or Money in', desc: 'Description', memo: 'added to Description after the payee', ref: 'Reference', extra: 'A Category column is added as well. You can change the columns with the Custom CSV option.' },
+  excel: { date: 'Date, as a real Excel date', amount: 'Amount, as a real number, and also Money out or Money in', desc: 'Description', memo: 'added to Description after the payee', ref: 'Reference', extra: 'A Category column is added, and Pro adds a Summary sheet with totals by month and by category.' },
+  ofxlike: { date: 'DTPOSTED', amount: 'TRNAMT, with TRNTYPE set to DEBIT, CREDIT or CHECK from the sign', desc: 'NAME, cut to the 32 characters the format allows', memo: 'MEMO. When there is no memo, a description longer than 32 characters is kept in full here', ref: 'CHECKNUM, when it is a cheque number on a payment', extra: 'Every transaction also gets a FITID, a unique ID built from its date, amount and description. Import the same file twice and most software recognises the duplicates.' },
+  qif: { date: 'D, month-first unless you choose day-first', amount: 'T', desc: 'P', memo: 'M', ref: 'N', extra: 'The file starts with !Type:Bank, or !Type:CCard for a credit card.' },
+  xero: { date: '*Date, day-first unless you change it', amount: '*Amount', desc: 'Payee', memo: 'Description', ref: 'Reference', extra: 'Check Number is left empty.' },
+  'quickbooks-online': { date: 'Date', amount: 'Amount', desc: 'Description', memo: 'added to Description', ref: 'not used: the three-column layout has no place for it', extra: 'This is the three-column layout QuickBooks Online asks for.' },
+  ynab: { date: 'Date', amount: 'Outflow or Inflow, depending on the sign', desc: 'Payee', memo: 'Memo', ref: 'not used', extra: '' }
+};
+function fieldMap(from, to) {
+  const R = READS[from === 'qif' ? 'qif' : ['ofx', 'qfx', 'qbo'].includes(from) ? 'ofxlike' : ''];
+  const L = LANDS[['ofx', 'qfx', 'qbo'].includes(to) ? 'ofxlike' : to];
+  if (!R || !L) return '';
+  const F = FORMATS[from], T = FORMATS[to];
+  const bid = to === 'qbo' || to === 'qfx' ? ` The ${esc(T.name)} file also carries the bank ID line (INTU.BID) that ${to === 'qbo' ? 'QuickBooks' : 'Quicken'} checks before it will import.` : '';
+  return `<h2>What is inside a ${esc(F.name)} file, and where each part goes</h2>
+<p>A ${esc(F.name)} file is plain text: ${R.intro}. This is one made-up transaction:</p>
+<pre><code>${esc(R.sample)}</code></pre>
+<div class="scroll"><table class="cmp"><thead><tr><th>In the ${esc(F.name)} file</th><th>What it holds</th><th>In the ${esc(T.name)} file</th></tr></thead><tbody>
+${R.rows.map(r => `<tr><td><code>${esc(r[0])}</code></td><td>${esc(r[1])}</td><td>${esc(L[r[2]])}</td></tr>`).join('\n')}
+</tbody></table></div>
+<p>${esc(R.note)} ${esc(L.extra)}${bid}</p>`;
 }
 
 /* ---------- static pages ---------- */
